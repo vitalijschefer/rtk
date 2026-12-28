@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>RTK Festpunkt</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <button id="zurueck" class="kopf" type="button" aria-label="Zurück" data-ic="links" hidden></button>
+  <h1 id="titel">RTK</h1>
+  <span id="chip" class="chip" data-art="aus" aria-live="polite">–</span>
+  <button id="auf" class="kopf klein" type="button" aria-label="Einstellungen" data-ic="zahn"></button>
+</header>
+<p id="beispiel" class="beispiel" hidden>Beispieldaten, keine echte Messung</p>
+
+<main>
+  <!-- 1. Anmelden -->
+  <section id="b_anmelden" class="blatt" hidden>
+    <h2>SAPOS-Anmeldung</h2>
+    <p id="anmHinweis">Mit deinem Zugang für SAPOS NRW anmelden. Er bleibt verschlüsselt auf diesem Handy.</p>
+    <form id="zugForm">
+      <label>Benutzername<input id="zUser" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Passwort<input id="zPass" type="password" autocomplete="off"></label>
+      <p id="zugFehler" class="fehler" role="alert"></p>
+      <button class="haupt" type="submit">Anmelden</button>
+      <details>
+        <summary>Server und Dienst</summary>
+        <label>Server<input id="zHost" value="sapos-nw-ntrip.de" autocapitalize="off" spellcheck="false"></label>
+        <label>Port<input id="zPort" value="2101" inputmode="numeric"></label>
+        <label>Dienst<input id="zDienst" value="VRS_3_4G_NW" autocapitalize="off" spellcheck="false"></label>
+      </details>
+    </form>
+  </section>
+
+  <!-- 2. Verbinden -->
+  <section id="b_start" class="blatt" hidden>
+    <div id="ampel" class="ampel" data-art="aus" aria-live="polite"><strong id="stand">Start</strong><span id="hinweis"></span></div>
+    <ol class="schritte">
+      <li id="sSapos"><b>SAPOS</b><span id="wSapos">–</span></li>
+      <li id="sStation"><b>RTK-Station</b><span id="wStation">–</span></li>
+      <li id="sFix"><b>Genaue Position</b><span id="wSat">–</span></li>
+    </ol>
+    <button id="erlauben" type="button" hidden>Zugriff auf die Station erlauben</button>
+    <button id="neuAnmelden" type="button" hidden>Neu anmelden</button>
+    <button id="zuAbstecken" class="haupt gross" type="button">Abstecken<small>Planung auf der Karte antippen und hingehen</small></button>
+    <button id="zuKoord" class="gross" type="button">Koordinaten abrufen<small>Position ansehen, Festpunkte messen</small></button>
+    <p id="ohneFix" class="klein">Die Karte lässt sich schon ansehen. Genau wird es mit FIX.</p>
+  </section>
+
+  <!-- 3a. Koordinaten -->
+  <section id="b_koord" class="blatt" hidden>
+    <dl class="werte">
+      <div><dt>Rechtswert</dt><dd id="wE">–</dd></div>
+      <div><dt>Hochwert</dt><dd id="wN">–</dd></div>
+      <div><dt id="tH">Höhe</dt><dd id="wH">–</dd></div>
+    </dl>
+    <p class="klein">ETRS89 / UTM Zone 32, Stabspitze am Boden</p>
+    <button id="messen" class="haupt" type="button">Punkt messen</button>
+    <h2>Gemessene Punkte</h2>
+    <p id="leer">Noch keine Punkte. Für die Stationierung mindestens drei messen, weit auseinander am Rand des Baufelds.</p>
+    <ul id="liste"></ul>
+    <button id="datei" type="button" hidden>Punktdatei weitergeben</button>
+    <p id="dateiHinweis" class="fehler" role="alert"></p>
+  </section>
+
+  <!-- 3b. Abstecken: Karte, darunter genau ein Blatt und die Leiste -->
+  <section id="b_karte" class="blatt" hidden>
+    <div id="raum">
+      <canvas id="karte" role="img" aria-label="Karte der Planung. Linienende oder Linie antippen."></canvas>
+      <div id="rund"><button id="ebenen" type="button" data-ic="ebenen" aria-label="Ebenen und Punktfang"></button><button id="standort" type="button" data-ic="stand" aria-label="Mein Standort"></button></div>
+    </div>
+    <div id="karteBlatt">
+      <button id="griff" type="button" aria-label="Blatt auf- oder zuklappen"></button>
+      <div id="ohnePlan">
+        <p><b>Noch keine Planung.</b> Projektdatei aus dem Baufeldplaner öffnen oder eine Punktdatei laden.</p>
+        <button id="ladenKarte" class="haupt" type="button">Datei öffnen</button>
+      </div>
+      <div id="ziel" class="ziel" hidden>
+        <span class="pf"><span id="zielIcon"></span></span><strong id="abstand" aria-live="polite">–</strong>
+        <span class="n"><b id="zielName"></b><span id="richtung"></span><span id="hoehe"></span></span>
+        <button id="zielZu" type="button" data-ic="zu"></button>
+      </div>
+      <form id="regForm" hidden>
+        <label for="pName">Punktbezeichnung</label><input id="pName" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" enterkeyhint="done">
+        <button id="registrieren" class="haupt" type="submit" data-ic="reg"><span id="regText"></span></button>
+      </form>
+      <div id="punkte" hidden>
+        <div class="tk"><b>Punkte</b><button id="rueck" type="button" data-ic="undo" aria-label="Rückgängig"></button><button id="teilen" type="button" data-ic="teil" aria-label="Alle als Punktdatei weitergeben"></button><button id="punkteZu" type="button" data-ic="zu" aria-label="Schließen"></button></div>
+        <p id="regLeer">Noch keine Punkte registriert.</p>
+        <div id="tafel"><table>
+          <colgroup><col class="c0"><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col></colgroup>
+          <thead><tr><th id="hakenAlle"></th><th>P</th><th>R</th><th>H</th><th>Z</th><th>B</th></tr></thead>
+          <tbody id="regListe"></tbody>
+        </table></div>
+      </div>
+      <p id="karteHinweis" class="fehler" role="alert"></p>
+    </div>
+    <nav id="leiste">
+      <div id="tabs"><button id="tabKarte" type="button" data-ic="karte">Karte</button><button id="tabReg" type="button" data-ic="reg">Registrieren</button><button id="tabPunkte" type="button" data-ic="liste">Punkte<i id="zahl" hidden></i></button></div>
+      <div id="wahlLeiste" hidden><b id="wahlZahl"></b><button id="wahlZeigen" type="button" data-ic="karte">Zeigen</button><button id="wahlTeilen" type="button" data-ic="teil">Weitergeben</button><button id="wahlLoeschen" type="button" data-ic="tonne">Löschen</button><button id="wahlWeg" type="button" data-ic="zu">Aufheben</button></div>
+    </nav>
+  </section>
+
+  <!-- Messung -->
+  <section id="b_messung" class="blatt" hidden>
+    <div id="lauf" class="karte" hidden>
+      <h2 id="laufTitel"></h2>
+      <progress id="balken" max="100" value="0" aria-labelledby="laufTitel"></progress>
+      <p id="laufText" aria-live="polite"></p>
+      <button id="abbruch" type="button">Abbrechen</button>
+    </div>
+    <div id="ergebnis" class="karte" hidden>
+      <h2 id="ergTitel"></h2>
+      <p id="ergText"></p>
+      <form id="ergForm">
+        <label>Punktnummer<input id="nr" autocomplete="off" maxlength="20" required></label>
+        <label>Bemerkung<input id="bem" autocomplete="off" maxlength="40" placeholder="z. B. Nagel Gehweg"></label>
+        <p id="nrFehler" class="fehler" role="alert"></p>
+        <button class="haupt" type="submit">Punkt speichern</button>
+      </form>
+      <button id="nochmal" type="button">Neu messen</button>
+      <button id="verwerfen" type="button">Verwerfen</button>
+    </div>
+  </section>
+  <p id="prototyp" class="klein">Prototyp. Vor dem Einsatz an amtlichen Festpunkten prüfen und durch die Vermessung freigeben lassen.</p>
+</main>
+
+<dialog id="einst">
+  <h2>Einstellungen</h2>
+  <p id="zugStand" class="klein"></p>
+  <button id="zugWeg" type="button">Von SAPOS abmelden</button>
+  <form id="einstForm">
+    <label>Antennenhöhe über dem Boden (m)<input id="eAnt" inputmode="decimal"></label>
+    <label>Geoidhöhe GCG2016 (m)<input id="eGeo" inputmode="decimal" placeholder="für Höhen über NHN"></label>
+    <p class="klein">Differenz zwischen ellipsoidischer Höhe und NHN am Baufeld. Ohne diesen Wert zeigt die App keine NHN-Höhen und schreibt keine Punktdatei.</p>
+    <label>Grenzwert Lage (cm)<input id="eLage" inputmode="decimal"></label>
+    <label>Grenzwert Höhe (cm)<input id="eHoehe" inputmode="decimal"></label>
+    <label class="wahl"><input id="eBei" type="checkbox"> BeiDou mitrechnen</label>
+    <p id="einstFehler" class="fehler" role="alert"></p>
+    <button class="haupt" type="submit">Übernehmen</button>
+  </form>
+  <button id="zu" type="button">Schließen</button>
+</dialog>
+
+<dialog id="frage">
+  <p id="frageText"></p>
+  <button id="ja" class="haupt" type="button">Löschen</button>
+  <button id="nein" type="button">Behalten</button>
+</dialog>
+
+<dialog id="anzeige">
+  <h2>Anzeige</h2>
+  <div id="ebenenListe"></div>
+  <h2>Punktfang</h2>
+  <div id="fangListe"></div>
+  <p class="klein">Alles andere an einer Linie wählt die ganze Linie als Flucht.</p>
+  <div id="planHinweise"></div>
+  <button id="planNeu" type="button">Andere Datei öffnen</button>
+  <button id="planWeg" type="button">Planung entfernen</button>
+  <button id="anzeigeZu" class="haupt" type="button">Fertig</button>
+</dialog>
+
+<script src="web.js"></script>
+<script src="rechnen.js"></script>
+<script src="dxf.js"></script>
+<script src="plan.js"></script>
+<script src="karte.js"></script>
+<script src="zeichen.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
