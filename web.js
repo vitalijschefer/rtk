@@ -16,12 +16,13 @@
   var zaun = []; for (var i = 0; i <= 14; i++) zaun.push([-26 + i * 3.5, -23]); for (i = 1; i <= 12; i++) zaun.push([23, -23 + i * 3.5]);
   var grund = [r(-28, -25), r(25, -25), r(27, 24), r(-26, 27), r(-28, -25)];
   function beispiel() {
-    return JSON.stringify({ format: "nesseler-gelaendedaten", name: "Beispielbaustelle", bereich: { e0: ORT.e - 40, e1: ORT.e + 40, n0: ORT.n - 40, n1: ORT.n + 40, ks: "EPSG:25832" },
+    var kreis = [[9.5, -18.5, 1.2]].map(function (k) { return ["0", "CIRCLE", "8", "Schacht", "10", ORT.e + k[0], "20", ORT.n + k[1], "40", k[2]].join("\n"); }).join("\n");
+    return JSON.stringify({ format: "nesseler-gelaendedaten", name: "Beispielbaustelle", lageplan: { name: "Lageplan", text: "0\nSECTION\n2\nENTITIES\n" + kreis + "\n0\nENDSEC\n0\nEOF\n" }, bereich: { e0: ORT.e - 40, e1: ORT.e + 40, n0: ORT.n - 40, n1: ORT.n + 40, ks: "EPSG:25832" },
       auswahl: [{ props: { flstnrzae: "12", flstnrnen: "3" }, polys: [[grund]] }],
       module: { Baustelleneinrichtung: { objects: [o("buero6", "Bürocontainer 20′", -20, 20, 0, 6.058, 2.438), o("buero6", "Bürocontainer 20′", -13.9, 20, 0, 6.058, 2.438), o("san6", "Sanitärcontainer 20′", -7.8, 20, 0, 6.058, 2.438), o("kran", "Turmdrehkran", 15.5, 6, 20, 4.6, 4.6), o("mulde7_0", "Absetzmulde", 18.5, -16, 90, 3.6, 1.8), w("strasse", "Baustraße", [[-24, 14], [4, 14], [19, 17]], 0, 4), w("zaun", "Bauzaun", zaun, 3.5, 0.25), w("lager", "Lagerfläche", [[8, -4], [19, -4], [19, -12], [8, -12]], 0, 0)] },
         Grubenmodell: { arStd: "0.50", unterbau: [], fl: [{ id: "f1", name: "Fläche 1", ring: [r(-20, -18), r(3, -18), r(3, 6), r(-9, 6), r(-9, -2), r(-20, -2)], ar: "", seiten: [] }] } } });
   }
-  var muster = JSON.stringify({ punkte: [], soll: [], reg: [], name: "1", einst: { geoid: 46.2 } }), PLAN = SPEICHER + "-plan";
+  var muster = JSON.stringify({ punkte: [], soll: [], reg: [], nr: "1", bez: "", einst: { geoid: 46.2 } }), PLAN = SPEICHER + "-plan";
   window.Handy = {
     grenzen: function () { },
     planLaden: function () { try { var p = localStorage.getItem(PLAN); return p === null ? beispiel() : p; } catch (x) { return beispiel(); } },
@@ -46,10 +47,16 @@
       i.click();
     },
     weitergeben: function (name, text) {
-      var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = "Beispiel_" + name; a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); return "";
+      name = "Beispiel_" + name;
+      var d = new File([text], name, { type: "text/plain" });
+      if (navigator.canShare && navigator.canShare({ files: [d] })) { navigator.share({ files: [d], title: name }).catch(function (x) { if (x.name !== "AbortError") laden(name, text); }); return ""; }
+      laden(name, text); return "";
     }
   };
+  function laden(name, text) { // Browser ohne Teilen-Menü
+      var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = name; a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
   document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("beispiel").hidden = false;
     document.getElementById("anmHinweis").textContent = "So sieht die Anmeldung in der App aus. Hier im Web sind es Beispieldaten, deinen echten Zugang bitte nur in der App eingeben.";

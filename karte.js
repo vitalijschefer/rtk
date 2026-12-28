@@ -51,6 +51,7 @@
     g.save(); g.translate(p[0], p[1]); g.strokeStyle = ROT; g.fillStyle = "rgba(255,255,255,.75)"; g.lineWidth = 3; g.beginPath();
     if (art === "mitte") { g.moveTo(0, -11); g.lineTo(11, 9); g.lineTo(-11, 9); g.closePath(); g.fill(); }
     else if (art === "schnitt") { g.moveTo(-9, -9); g.lineTo(9, 9); g.moveTo(9, -9); g.lineTo(-9, 9); }
+    else if (art === "zentrum") { g.arc(0, 0, 11, 0, 7); g.fill(); g.moveTo(3, 0); g.arc(0, 0, 3, 0, 7); }
     else if (art === "lot") { g.moveTo(-9, -11); g.lineTo(-9, 9); g.lineTo(11, 9); }
     else if (art === "naechst") { g.moveTo(0, -11); g.lineTo(11, 0); g.lineTo(0, 11); g.lineTo(-11, 0); g.closePath(); g.fill(); }
     else { g.rect(-9, -9, 18, 18); g.fill(); }

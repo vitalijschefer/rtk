@@ -75,15 +75,45 @@
     });
   }
 
+  /* Der Planer liest Bögen, aber keine Kreise, und das Zentrum geht beim Zerlegen in Strecken verloren. Deshalb vorab: Kreis als voller
+     Bogen, und jeder Bogen auf eine eigene Ebene „Name\u0001Nummer“. So bleibt dxf.js unverändert und die Strecken bleiben zuordenbar. */
+  function boegen(text) {
+    var L = String(text).split(/\r\n|\r|\n/), aus = [], nr = 0, in_ = false, kreis = false, eb = false;
+    function ende() { if (in_) { if (!eb) aus.push("8", "0\u0001" + nr); if (kreis) aus.push("50", "0", "51", "360"); } in_ = false; }
+    for (var i = 0; i + 1 < L.length; i += 2) {
+      var c = L[i].trim(), w = L[i + 1], k = w.trim();
+      if (c === "0") { ende(); if (k === "CIRCLE" || k === "ARC") { in_ = true; kreis = k === "CIRCLE"; eb = false; nr++; w = "ARC"; } }
+      else if (in_ && c === "8") { eb = true; w = k + "\u0001" + nr; }
+      aus.push(L[i], w);
+    }
+    ende(); return aus.join("\n");
+  }
+  /* Zentrum einer Streckenfolge auf einem Kreis; null, wenn es keiner ist (verzerrter Block) */
+  function zentrum(l) {
+    var p = l.map(function (s) { return [s[0], s[1]]; }), z = l[l.length - 1]; p.push([z[2], z[3]]);
+    var o = p[0], b = p[Math.round(l.length / 3)], c = p[Math.round(l.length * 2 / 3)], bx = b[0] - o[0], by = b[1] - o[1], cx = c[0] - o[0], cy = c[1] - o[1], d = 2 * (bx * cy - by * cx);
+    if (Math.abs(d) < 1e-9) return null;
+    var B = bx * bx + by * by, C = cx * cx + cy * cy, m = [o[0] + (cy * B - by * C) / d, o[1] + (bx * C - cx * B) / d], r = Math.hypot(o[0] - m[0], o[1] - m[1]);
+    return p.every(function (q) { return Math.abs(Math.hypot(q[0] - m[0], q[1] - m[1]) - r) < 0.001; }) ? m : null;
+  }
   function dxf(d, neu, hin) {
-    var r, name = d.name || "Lageplan"; try { r = D.dxfPlan(d.text); } catch (x) { return hin(name + " lässt sich nicht lesen."); }
+    var r, name = d.name || "Lageplan"; try { r = D.dxfPlan(boegen(d.text)); } catch (x) { return hin(name + " lässt sich nicht lesen."); }
     var aus = d.aus || [], alle = [];
-    r.layers.forEach(function (l) { if (aus.indexOf(l) < 0) r.segs[l].forEach(function (s) { alle.push([l, s]); }); });
+    r.layers.forEach(function (l) {
+      var n = l.split("\u0001"), S = r.segs[l], von = 0; if (aus.indexOf(n[0]) >= 0) return;
+      if (n.length < 2) return S.forEach(function (s) { alle.push([l, s]); });
+      for (var i = 1; i <= S.length; i++) { // ein Bogen im Block kann mehrfach eingesetzt sein: je zusammenhängende Folge ein Bogen
+        if (i < S.length && S[i][0] === S[i - 1][2] && S[i][1] === S[i - 1][3] && !zu(S, von, i - 1)) continue;
+        var teil = S.slice(von, i), m = zentrum(teil), ganz = zu(S, von, i - 1);
+        teil.forEach(function (s, k) { alle.push([n[0], s, m && { m: m, a: !ganz && k === 0, b: !ganz && k === teil.length - 1 }]); }); von = i;
+      }
+    });
+    function zu(S, a, b) { return b - a > 2 && Math.hypot(S[a][0] - S[b][2], S[a][1] - S[b][3]) < 1e-6; }
     if (!alle.length) return hin(name + ": keine Linien gefunden.");
     function median(k) { return alle.map(function (a) { return a[1][k]; }).sort(function (a, b) { return a - b; })[alle.length >> 1]; }
     var e = median(0), n = median(1), ab = e >= 32e6 && e < 33e6 ? 32e6 : 0; e -= ab;
     if (!(e > 2.5e5 && e < 9.5e5 && n > 5.2e6 && n < 6.15e6)) return hin(name + " liegt nicht in UTM Zone 32 und fehlt deshalb.");
-    alle.forEach(function (a) { var s = a[1]; if (Math.hypot(s[0] - s[2], s[1] - s[3]) > 0.001) neu("plan", a[0], [[s[0] - ab, s[1]], [s[2] - ab, s[3]]], false); });
+    alle.forEach(function (a) { var s = a[1]; if (Math.hypot(s[0] - s[2], s[1] - s[3]) > 0.001) neu("plan", a[0], [[s[0] - ab, s[1]], [s[2] - ab, s[3]]], false, a[2] && { m: [a[2].m[0] - ab, a[2].m[1]], a: a[2].a, b: a[2].b }); });
   }
 
   /* Projektdatei des Planers (.gelaende.json) oder fertiger Absteckplan. Wirft einen Fehler mit Text für den Nutzer. */
@@ -94,9 +124,10 @@
     if (d.bereich && d.bereich.ks && d.bereich.ks !== "EPSG:25832") throw new Error("Das Projekt liegt nicht in UTM Zone 32.");
     var b = d.bereich, m = d.module || {}, null_ = b ? [Math.round((b.e0 + b.e1) / 2), Math.round((b.n0 + b.n1) / 2)] : null, objekte = [], hinweise = [];
     function hin(t) { if (hinweise.indexOf(t) < 0) hinweise.push(t); }
-    function neu(eb, name, p, zu) {
+    function neu(eb, name, p, zu, kreis) { // kreis: Strecke eines Bogens mit Zentrum m; a, b: Anfang oder Ende ist ein echtes Bogenende
       if (!null_) null_ = [Math.round(p[0][0]), Math.round(p[0][1])];
       var o = { eb: eb, name: name, zu: !!zu, p: p.map(function (q) { return [Math.round((q[0] - null_[0]) * 1e4) / 1e4, Math.round((q[1] - null_[1]) * 1e4) / 1e4]; }) };
+      if (kreis) o.kreis = { m: [Math.round((kreis.m[0] - null_[0]) * 1e4) / 1e4, Math.round((kreis.m[1] - null_[1]) * 1e4) / 1e4], a: !!kreis.a, b: !!kreis.b };
       objekte.push(o);
     }
     einrichtung((m.Baustelleneinrichtung || {}).objects || [], neu, hin);
@@ -125,19 +156,23 @@
     var ok = function (q) { return Array.isArray(q) && isFinite(q[0]) && isFinite(q[1]) && typeof q[0] === "number" && typeof q[1] === "number"; };
     if (!ok(d.null) || !d.objekte.every(function (o) { return o && Array.isArray(o.p) && o.p.length && o.p.every(ok); })) throw new Error("Die Datei enthält unlesbare Koordinaten.");
     d.objekte = d.objekte.map(function (o) { // Höhen aus fremden Dateien fallen hier weg
-      return { eb: EBENEN.some(function (x) { return x[0] === o.eb; }) ? o.eb : "plan", name: String(o.name), zu: !!o.zu, p: o.p.map(function (q) { return [q[0], q[1]]; }) };
+      var x = { eb: EBENEN.some(function (x) { return x[0] === o.eb; }) ? o.eb : "plan", name: String(o.name), zu: !!o.zu, p: o.p.map(function (q) { return [q[0], q[1]]; }) };
+      if (o.kreis && ok(o.kreis.m)) x.kreis = { m: [o.kreis.m[0], o.kreis.m[1]], a: !!o.kreis.a, b: !!o.kreis.b };
+      return x;
     });
     d.name = String(d.name || "Projekt"); d.hinweise = (d.hinweise || []).map(String);
     return d;
   }
 
   /* ---------- Punktfang wie beim Zeichnen der Baugrube im Planer ---------- */
-  var FANG = [["end", "Endpunkt", "□"], ["mitte", "Mitte", "△"], ["schnitt", "Schnittpunkt", "✕"], ["lot", "Lot", "⊥"], ["naechst", "Nächster", "◇"]];
+  var FANG = [["end", "Endpunkt", "□"], ["mitte", "Mitte", "△"], ["schnitt", "Schnittpunkt", "✕"], ["zentrum", "Zentrum", "○"], ["lot", "Lot", "⊥"], ["naechst", "Nächster", "◇"]];
   var Z = 4; // Raster in m
   function Index(plan) {
-    var ix = this; this.segs = []; this.raster = new Map(); this.punkte = [];
+    var ix = this; this.segs = []; this.raster = new Map(); this.punkte = []; this.mitten = []; var da_ = {};
     plan.objekte.forEach(function (o) {
       if (o.p.length === 1) { ix.punkte.push({ p: o.p[0], o: o }); return; }
+      var m = o.kreis ? o.kreis.m : o.eb === "be" && rechtwinklig(o) ? [(o.p[0][0] + o.p[2][0]) / 2, (o.p[0][1] + o.p[2][1]) / 2] : null, ms = m && m + o.eb;
+      if (m && !(o.kreis && da_[ms])) { da_[ms] = 1; ix.mitten.push({ p: m, o: o }); }
       for (var i = 0; i < o.p.length - (o.zu ? 0 : 1); i++) {
         var a = o.p[i], b = o.p[(i + 1) % o.p.length], k = ix.segs.push({ a: a, b: b, o: o, i: i }) - 1;
         // Zellen entlang der Linie; auch lange Linien bleiben so überall greifbar
@@ -152,6 +187,7 @@
       }
     });
   }
+  function rechtwinklig(o) { var p = o.p; return o.zu && p.length === 4 && Math.hypot(p[0][0] + p[2][0] - p[1][0] - p[3][0], p[0][1] + p[2][1] - p[1][1] - p[3][1]) < 0.002; }
   Index.prototype.nahe = function (x, y, r, an) {
     var da = new Set();
     for (var u = Math.floor((x - r) / Z); u <= Math.floor((x + r) / Z); u++) for (var v = Math.floor((y - r) / Z); v <= Math.floor((y + r) / Z); v++) (this.raster.get(u + "," + v) || []).forEach(function (k) { da.add(k); });
@@ -165,12 +201,22 @@
   Index.prototype.fang = function (u, tol, F, von, an) {
     var kand = [], segs = this.nahe(u[0], u[1], tol + 0.5, an);
     function add(p, art, prio, s, o, i) { var d = Math.hypot(p[0] - u[0], p[1] - u[1]); if (d <= tol) kand.push({ p: p, art: art, prio: prio, d: d, seg: s, o: o, ecke: i }); }
+    /* Zentrum: die Mitte selbst oder die Kreislinie antippen. Bei Rechtecken nur näher an der Mitte als am Rand, sonst wäre bei
+       kleinem Maßstab keine Kante mehr zu treffen. Die Teilstriche eines Kreises sind dann keine Endpunkte. */
+    var Kr = F.zentrum ? function (s) { return s.o.kreis; } : function () { return null; };
+    if (F.zentrum) {
+      this.mitten.forEach(function (q) {
+        if (!an(q.o)) return; var d = Math.hypot(q.p[0] - u[0], q.p[1] - u[1]); if (d > tol) return;
+        if (q.o.kreis || q.o.p.every(function (a, i) { var f = fuss(u, a, q.o.p[(i + 1) % 4]).p; return Math.hypot(f[0] - u[0], f[1] - u[1]) > d; })) add(q.p, "zentrum", 1.5, null, q.o);
+      });
+      segs.forEach(function (s) { if (!s.o.kreis) return; var f = fuss(u, s.a, s.b).p, d = Math.hypot(f[0] - u[0], f[1] - u[1]); if (d <= tol) kand.push({ p: s.o.kreis.m, art: "zentrum", prio: 3, d: d, seg: null, o: s.o }); });
+    }
     if (F.end) {
-      segs.forEach(function (s) { add(s.a, "end", 0, s, s.o, s.i); add(s.b, "end", 0, s, s.o, (s.i + 1) % s.o.p.length); });
+      segs.forEach(function (s) { var k = Kr(s); if (!k || k.a) add(s.a, "end", 0, s, s.o, s.i); if (!k || k.b) add(s.b, "end", 0, s, s.o, (s.i + 1) % s.o.p.length); });
       this.punkte.forEach(function (q) { if (an(q.o)) add(q.p, "end", 0, null, q.o, 0); });
     }
     if (F.schnitt && segs.length < 400) for (var i = 0; i < segs.length; i++) for (var j = i + 1; j < segs.length; j++) { var p = D.segInter(segs[i].a, segs[i].b, segs[j].a, segs[j].b); if (p) add(p, "schnitt", 1, segs[i], segs[i].o); }
-    if (F.mitte) segs.forEach(function (s) { add([(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], "mitte", 2, s, s.o); });
+    if (F.mitte) segs.forEach(function (s) { if (!Kr(s)) add([(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], "mitte", 2, s, s.o); });
     if (F.lot && von) segs.forEach(function (s) { var q = fuss(von, s.a, s.b, true); if (q.roh >= 0 && q.roh <= 1) add(q.p, "lot", 3, s, s.o); });
     if (F.naechst) segs.forEach(function (s) { add(fuss(u, s.a, s.b).p, "naechst", 4, s, s.o); });
     // wie im Planer: Endpunkt, Schnittpunkt und Mitte (der nächste davon) vor Lot vor Nächster

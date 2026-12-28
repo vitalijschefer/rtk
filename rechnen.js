@@ -107,10 +107,10 @@
   function pruefwort(p) { return "geprueft_" + Math.max(1, Math.ceil(Math.max(p.lage, p.hoehe) * 100 - 1e-6)) + "cm"; }
 
   /* Punktnummer Rechtswert Hochwert Z Bemerkung, getrennt durch ein Leerzeichen, ohne Kopfzeile */
-  function prhzb(punkte, geoid, wieGezeigt) { // wieGezeigt: Bemerkung unverändert, von Hand geänderte Koordinaten bleiben erkennbar
+  function prhzb(punkte, geoid, wieGezeigt) { // wieGezeigt: ohne Prüfvermerk. Von Hand geänderte Koordinaten gelten nie als geprüft.
     if (typeof geoid !== "number" || !isFinite(geoid)) throw new Error("Geoidhöhe fehlt");
     return punkte.map(function (p) {
-      var b = [p.bemerkung ? wort(p.bemerkung) : "", !wieGezeigt ? pruefwort(p) : p.hand && Object.keys(p.hand).length ? "von_Hand" : ""].filter(Boolean).join("_");
+      var b = [p.bemerkung ? wort(p.bemerkung) : "", p.hand && Object.keys(p.hand).length ? "von_Hand" : wieGezeigt ? "" : pruefwort(p)].filter(Boolean).join("_");
       return [wort(p.nr), p.e.toFixed(3), p.n.toFixed(3), (p.h - geoid).toFixed(3), b].filter(Boolean).join(" ") + "\r\n";
     }).join("");
   }
@@ -148,11 +148,11 @@
     return { ost: de, nord: dn, abstand: Math.hypot(de, dn), vor: dn * Math.cos(w) + de * Math.sin(w), rechts: de * Math.cos(w) - dn * Math.sin(w) };
   }
 
-  /* Punktbezeichnung mit fortlaufender Nummer: "" → 1, "Zaun" → Zaun1, "Zaun7" → Zaun7 oder die nächste freie */
+  /* Punktnummer: immer eine Zahl. Ist sie vergeben, die nächste freie. */
   function nummer(text, belegt) {
-    var m = /^(.*?)(\d{0,9})$/.exec(wort(text)), n = m[2] ? Number(m[2]) : 1, da = new Set(belegt), x;
-    do { x = m[1] + String(n++).padStart(m[2].length, "0"); } while (da.has(x));
-    return x;
+    var n = parseInt(String(text).replace(/\D/g, "").slice(0, 9), 10) || 1, da = new Set(belegt);
+    while (da.has(String(n))) n++;
+    return String(n);
   }
 
   /* nächste freie Punktnummer: FP1, FP2, … */
@@ -162,6 +162,6 @@
     return "FP" + (n + 1);
   }
 
-  var alles = { utm: utm, Messung: Messung, Kurz: Kurz, kontrolle: kontrolle, prhzb: prhzb, wort: wort, zahl: zahl, naechste: naechste, nummer: nummer, lesen: lesen, pruefe: pruefe, weg: weg, VORGABE: VORGABE };
+  var alles = { utm: utm, Messung: Messung, Kurz: Kurz, kontrolle: kontrolle, prhzb: prhzb, pruefwort: pruefwort, wort: wort, zahl: zahl, naechste: naechste, nummer: nummer, lesen: lesen, pruefe: pruefe, weg: weg, VORGABE: VORGABE };
   if (typeof module === "object" && module.exports) module.exports = alles; else welt.Rechnen = alles;
 })(this);
