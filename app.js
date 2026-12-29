@@ -32,6 +32,22 @@
   }
   /* Nach dem Anmelden und beim Start: Karte. Fehlt noch der FIX, liegt die Verbindung darüber und schließt sich mit FIX von selbst. */
   var vonSelbst = false;
+  /* ---------- Aufruf aus dem Baufeldplaner ----------
+     Ladebild zeigen, bis SAPOS und Station verbunden sind, dann zurück in den Browser. Die App misst im Hintergrund weiter. */
+  var ruf = 0; // seit wann, 0 = nicht gerufen
+  function rufZeigen(an) { var war = !$("ruf").hidden; $("ruf").hidden = !an; if (an && !war) $("rufBild").innerHTML = window.RtkLaden.bild(); if (!an) $("rufBild").textContent = ""; }
+  function rufBeginnen() { if (!H.zugang()) { ruf = -1; anmelden(); return; } ruf = Date.now(); rufZeigen(true); rufTakt(); }
+  function rufEnde() { ruf = 0; if (blatt !== "karte") beginnen(); setTimeout(function () { if (!ruf) rufZeigen(false); }, 600); }
+  function rufTakt() {
+    if (ruf <= 0) return;
+    var s = letzter, p = sapos(s), t = Date.now() - ruf;
+    if (/Passwort|Dienst nicht/.test(p[1])) { ruf = -1; rufZeigen(false); anmelden(); setze("zugFehler", "SAPOS: " + p[1] + "."); return; }
+    setze("rufText", s.station === "erlauben" ? "Bitte die Abfrage von Android bestätigen." : p[0] === "schlecht" ? "SAPOS: " + p[1] + "." : p[0] !== "gut" ? "Anmeldung bei SAPOS" : s.station === "fehlt" ? "SAPOS ist bereit. Station noch anstecken." : s.station === "gut" ? "SAPOS und Station sind bereit" : "Station wird gelesen");
+    if (t > 2200 && (p[0] === "gut" && s.station === "gut" || t > 6000 && s.station !== "erlauben" || t > 40000)) { if (H.zumPlaner()) rufEnde(); }
+  }
+  document.addEventListener("visibilitychange", function () { if (document.hidden && ruf > 0) { H.hierBleiben(); rufEnde(); } }); // selbst weggewechselt
+  window.fuerPlaner = rufBeginnen;
+  $("rufBleiben").onclick = function () { H.hierBleiben(); rufEnde(); };
   function beginnen() { zeige("karte"); if (letzter.stand !== "fix") { reiter("status"); vonSelbst = true; } }
   /* Auch für die Zurück-Taste von Android. Liefert false, wenn es nichts mehr zurückzugehen gibt. */
   function zurueck() {
@@ -135,7 +151,7 @@
     ev.preventDefault();
     var f = H.zugangSpeichern($("zHost").value.trim(), Number($("zPort").value) | 0, $("zDienst").value.trim(), $("zUser").value.trim(), $("zPass").value);
     setze("zugFehler", f);
-    if (!f) { $("zPass").value = ""; document.activeElement.blur(); takt(); beginnen(); }
+    if (!f) { $("zPass").value = ""; document.activeElement.blur(); takt(); if (ruf < 0) rufBeginnen(); else beginnen(); }
   };
   $("zugWeg").onclick = function () { H.zugangLoeschen(); $("zUser").value = ""; $("einst").close(); anmelden(); };
 
@@ -605,13 +621,13 @@
     merken(letzter);
     if (vonSelbst && tab === "status" && letzter.stand === "fix") reiter("karte");
     if (reg) registrieren(letzter);
-    zeigen(letzter);
+    zeigen(letzter); rufTakt();
   }
   document.querySelectorAll("[data-ic]").forEach(function (e) { Z.setze(e, e.dataset.ic, true); });
   try { var alterPlan = H.planLaden(); if (alterPlan) planSetzen(P.ausDatei(alterPlan)); } catch (x) { melden("Die gespeicherte Planung ist nicht lesbar."); }
   H.grenzen(daten.einst.grenzeLage, daten.einst.grenzeHoehe);
   takt();
-  if (H.zugang()) beginnen(); else anmelden();
+  if (H.gerufen()) { if (H.zugang()) beginnen(); rufBeginnen(); } else if (H.zugang()) beginnen(); else anmelden();
   setInterval(takt, 500);
   setInterval(function () { if (blatt === "karte" && ziel && tab !== "punkte") { blattZeigen(letzter, ort(letzter)); male(); } }, 100); // Pfeil folgt dem Kompass
 })();

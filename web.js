@@ -29,7 +29,7 @@
     return luft ? "https://www.wms.nrw.de/geobasis/wms_nw_dop?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=nw_dop_rgb&STYLES=&CRS=EPSG:25832&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg&BBOX=" + b : "https://ogc-api.nrw.de/lika/v1/collections/flurstueck/items?f=json&limit=1000&crs=" + ks + "&bbox-crs=" + ks + "&bbox=" + b;
   };
   window.Handy = {
-    version: function () { return "Webseite"; }, grenzen: function () { },
+    version: function () { return "Webseite"; }, gerufen: function () { return false; }, zumPlaner: function () { return true; }, hierBleiben: function () { }, grenzen: function () { },
     planLaden: function () { try { var p = localStorage.getItem(PLAN); return p === null ? beispiel() : p; } catch (x) { return beispiel(); } },
     planAblegen: function (x) { try { localStorage.setItem(PLAN, x); return true; } catch (f) { return false; } },
     stand: function () {

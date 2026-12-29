@@ -17,6 +17,9 @@
 <p id="beispiel" class="beispiel" hidden>Beispieldaten, keine echte Messung</p>
 <a class="laden" href="RTK.apk" download>App fürs Handy laden (Android)</a>
 
+<!-- Aufruf aus dem Baufeldplaner: kurz verbinden, dann zurück in den Browser -->
+<section id="ruf" class="ladebild" role="status" hidden><div id="rufBild"></div><b id="rufTitel">RTK wird verbunden</b><p id="rufText"></p><button id="rufBleiben" type="button">In der App bleiben</button></section>
+
 <main>
   <!-- 1. Anmelden -->
   <section id="b_anmelden" class="blatt" hidden>
@@ -160,6 +163,7 @@
 <script src="amtlich.js"></script>
 <script src="geo.js"></script>
 <script src="geoid.js"></script>
+<script src="laden.js"></script>
 <script src="app.js"></script><script src="hilfe.js"></script>
 </body>
 </html>

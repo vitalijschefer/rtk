@@ -159,3 +159,9 @@ progress { display: block; width: 100%; height: 12px; margin: 8px 0; accent-colo
 .sKopf { fill: #2b2d2f; stroke: #111; stroke-width: 1; } .sNaht { stroke: #0c0d0e; stroke-width: 1.5; } .sSchild { fill: #1d1f21; stroke: #3b3e41; } .sZeilen { stroke: #7d8287; stroke-width: 1.5; } .sName { fill: #e8eaec; font-size: 11px; font-weight: 700; } .sStange { fill: #16181a; }
 .sFeld { fill: #0c0d0e; } .sTaste { fill: #34383c; stroke: #8d9399; } .sZeichen { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; } .sM { fill: #fff; font-size: 16px; font-weight: 700; } .sRing { fill: none; stroke: #fff; stroke-width: 3.5; } .sFinger { fill: #f0c9a6; stroke: #7a5233; stroke-width: 1.5; }
 .sZahl { fill: var(--gruen); font-size: 34px; font-weight: 700; } .sWort { fill: var(--blau); font-size: 14px; font-weight: 700; } .falsch { fill: var(--rot); } .sWort.richtig { fill: var(--gruen); }
+/* Ladebild, gleich im Planer */
+.ladebild { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; background: #123451; color: #fff; text-align: center; }
+.ladebild[hidden] { display: none; }
+.ladebild > div { width: min(320px, 82vw); } .ladebild > div svg { display: block; width: 100%; height: auto; stroke-width: 2; }
+.ladebild b { font-size: 20px; } .ladebild p { margin: 0; min-height: 2.8em; font-size: 15px; line-height: 1.4; color: #c9d8e6; }
+.ladebild button { min-height: 44px; margin: 14px 0 0; padding: 0 18px; border: 1px solid #5f82a6; border-radius: 22px; background: none; color: #fff; font-size: 15px; width: auto; }

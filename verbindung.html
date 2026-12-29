@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src http://127.0.0.1:47110; base-uri 'none'; form-action 'none'">
+<title>RTK im Browser</title>
+<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="verbindung.css">
+</head>
+<body>
+<header><h1>RTK im Browser</h1></header>
+<section id="lade" class="ladebild" role="status" hidden><div id="ladeBild"></div><b id="ladeTitel">RTK wird verbunden</b><p id="ladeText"></p><button id="nochmal" class="voll" type="button" hidden>Verbinden</button><button id="ladeZu" type="button">Schließen</button></section>
+<main id="versuch">
+  <p id="lageText">Versuch: Die RTK-App misst im Hintergrund, diese Seite zeigt die Position.</p>
+  <div id="werte" hidden>
+    <p id="fix"></p>
+    <dl><dt>Rechtswert</dt><dd id="wR">–</dd><dt>Hochwert</dt><dd id="wH">–</dd><dt>Höhe NHN</dt><dd id="wZ">–</dd></dl>
+    <p id="neben" class="klein"></p>
+  </div>
+  <button id="los" class="haupt" type="button">RTK verbinden</button>
+</main>
+<script src="rechnen.js"></script><script src="geoid.js"></script><script src="laden.js"></script><script src="verbindung.js"></script><script src="verbindung_seite.js"></script>
+</body>
+</html>
