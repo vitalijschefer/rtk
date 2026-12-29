@@ -3,7 +3,7 @@
 (function (welt) {
   "use strict";
   var FARBE = { be: "#1d6fa5", grenze: "#c2185b", grube: "#a04a08", bau: "#1f2937", punkt: "#1f2937", plan: "#8d99a5" }, REIHE = ["plan", "grenze", "grube", "bau", "be", "punkt"];
-  var ROT = "#d9003a", GRUEN = "#1f6b43", GELB = "#8a4b00", BLAU = "#123557";
+  var ROT = "#d9003a", GRUEN = "#1f6b43", GELB = "#8a4b00", BLAU = "#123557", LILA = "#6b2fa0";
 
   function Bild(plan) { // einmal je Plan: Pfade in Metern
     var b = this; this.plan = plan; this.pfad = {}; this.voll = new Path2D(); this.box = null;
@@ -76,6 +76,12 @@
   }
   function zeichenSoll(g, p, gut) { g.save(); g.strokeStyle = gut ? GRUEN : ROT; g.lineWidth = 3; g.beginPath(); g.arc(p[0], p[1], 9, 0, 7); g.moveTo(p[0] + 2, p[1]); g.arc(p[0], p[1], 2, 0, 7); g.stroke(); g.restore(); }
 
+  function zeichenAmtlich(g, p, art) { // Dreieck: Lagefestpunkt, Kreis mit Strich: Höhenfestpunkt
+    g.save(); g.translate(p[0], p[1]); g.strokeStyle = LILA; g.fillStyle = "#fff"; g.lineWidth = 2.5; g.lineJoin = "round"; g.beginPath();
+    if (art === "lage") { g.moveTo(0, -11); g.lineTo(10, 7); g.lineTo(-10, 7); g.closePath(); } else g.arc(0, 0, 7, 0, 7);
+    g.fill(); g.stroke(); g.beginPath(); if (art === "lage") { g.fillStyle = LILA; g.arc(0, 1, 2, 0, 7); g.fill(); } else { g.moveTo(-7, 0); g.lineTo(7, 0); g.stroke(); } g.restore();
+  }
+
   /* Schieben mit einem, Zoomen mit zwei Fingern, Antippen meldet Stelle in m */
   function bedienen(c, v, vorher, geaendert, tipp) {
     var f = new Map(), weit = 0, viele = false;
@@ -96,5 +102,5 @@
   }
   function zoom(v, k, p) { p = p || [v.cx, v.cy]; var a = welt_(v, p[0], p[1]), s = Math.max(0.2, Math.min(400, v.s * k)); v.s = s; var b = welt_(v, p[0], p[1]); v.x += a[0] - b[0]; v.y += a[1] - b[1]; }
 
-  welt.Karte = { Bild: Bild, bild: bild, flaeche: flaeche, bedienen: bedienen, zoom: zoom, fang: zeichenFang, ich: zeichenIch, markiert: zeichenMarkiert, soll: zeichenSoll, flucht: zeichenFlucht, FARBE: FARBE };
+  welt.Karte = { Bild: Bild, bild: bild, flaeche: flaeche, bedienen: bedienen, zoom: zoom, fang: zeichenFang, ich: zeichenIch, markiert: zeichenMarkiert, soll: zeichenSoll, flucht: zeichenFlucht, amtlich: zeichenAmtlich, FARBE: FARBE };
 })(this);

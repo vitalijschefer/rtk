@@ -46,12 +46,19 @@
       i.onchange = function () { if (i.files[0]) i.files[0].text().then(window.dateiDa, function () { window.dateiFehler("Datei lässt sich nicht lesen."); }); };
       i.click();
     },
+    afisFelder: function () { }, nachweis: function () { return "In der App öffnet sich hier der amtliche Nachweis mit Lageskizze."; },
     weitergeben: function (name, text) {
       name = "Beispiel_" + name;
       var d = new File([text], name, { type: "text/plain" });
       if (navigator.canShare && navigator.canShare({ files: [d] })) { navigator.share({ files: [d], title: name }).catch(function (x) { if (x.name !== "AbortError") laden(name, text); }); return ""; }
       laden(name, text); return "";
     }
+  };
+  /* Erfundene Festpunkte rund um die erfundene Baustelle. In der App kommen sie von AFIS NRW, das Abfragen aus fremden Webseiten nicht zulässt. */
+  window.AmtlichBeispiel = function (o, r, holen, melde) {
+    var l = [["lage", "Beispielkirche", "Meißelzeichen", 61.214, 48.377, 66.108, "2003"], ["lage", "Beispielkirche", "Rohr", 96.52, 71.903, 66.391, "2003"], ["hoehe", "Musterstr. 12, Schule", "Mauerbolzen, waagerecht", -74, 39, 66.842, "2022"], ["hoehe", "Musterplatz 3", "Mauerbolzen, waagerecht", 118, -92, 67.215, "2022"], ["lage", "Beispielfeld", "Stein, darunter Platte", -212.336, -148.71, 64.93, "2004"], ["hoehe", "Beispielweg, Brücke", "Höhenmarke", 264, 187, 65.077, "1989"]];
+    melde("Beispiel, fragt nicht wirklich ab …");
+    return new Promise(function (f) { setTimeout(function () { f(l.map(function (p, i) { var x = { art: p[0], nr: "999900000" + i, name: p[1], marke: p[2], e: ORT.e + p[3], n: ORT.n + p[4], jahr: p[6] }; if (p[0] === "lage") { x.genau = 0.005; x.hell = p[5] + 46.2; } else x.nhn = p[5]; return x; }).filter(function (p) { return Math.hypot(p.e - o.e, p.n - o.n) <= r; }).sort(function (a, b) { return Math.hypot(a.e - o.e, a.n - o.n) - Math.hypot(b.e - o.e, b.n - o.n); })); }, 900); });
   };
   function laden(name, text) { // Browser ohne Teilen-Menü
       var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = name; a.click();

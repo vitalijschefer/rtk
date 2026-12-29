@@ -1,17 +1,17 @@
 /* Bedienung. window.Handy kommt in der App aus MainActivity.java, auf der Webseite aus web/web.js (Beispieldaten). */
 (function () {
   "use strict";
-  var R = window.Rechnen, H = window.Handy, P = window.Plan, K = window.Karte, Z = window.Zeichen;
+  var R = window.Rechnen, H = window.Handy, P = window.Plan, K = window.Karte, Z = window.Zeichen, A = window.Amtlich;
   var TREFFER = 0.03; // Abstand in m, ab dem der Punkt beim Aufsuchen als erreicht gilt
   function $(id) { return document.getElementById(id); }
   function setze(id, t) { if ($(id).textContent !== t) $(id).textContent = t; }
   function komma(x, n) { return x.toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n }); }
   function strecke(m) { m = Math.abs(m); return m >= 1000 ? komma(m / 1000, 1) + " km" : m < 1 ? komma(m * 100, 0) + " cm" : komma(m, m < 100 ? 2 : 0) + " m"; }
 
-  var daten = { punkte: [], soll: [], reg: [], nr: "1", bez: "", ebenen: { plan: true }, kompass: true, fang: { end: true, mitte: false, schnitt: false, zentrum: true }, einst: { antenne: R.VORGABE.antenne, geoid: null, grenzeLage: R.VORGABE.grenzeLage, grenzeHoehe: R.VORGABE.grenzeHoehe, beidou: true } };
+  var daten = { punkte: [], soll: [], reg: [], amt: { punkte: [] }, nr: "1", bez: "", ebenen: { plan: true }, kompass: true, fang: { end: true, mitte: false, schnitt: false, zentrum: true }, einst: { antenne: R.VORGABE.antenne, geoid: null, grenzeLage: R.VORGABE.grenzeLage, grenzeHoehe: R.VORGABE.grenzeHoehe, beidou: true } };
   try {
     var alt = JSON.parse(H.laden() || "null");
-    if (alt) { daten.punkte = alt.punkte || []; daten.soll = alt.soll || []; daten.reg = alt.reg || []; daten.nr = alt.nr || "1"; daten.bez = alt.bez || "";
+    if (alt) { daten.punkte = alt.punkte || []; daten.soll = alt.soll || []; daten.reg = alt.reg || []; daten.amt = alt.amt || { punkte: [] }; daten.nr = alt.nr || "1"; daten.bez = alt.bez || "";
       daten.reg.forEach(function (p) { if (!/^\d+$/.test(p.nr)) { p.bemerkung = p.bemerkung || p.nr; p.nr = R.nummer("", daten.reg.map(function (q) { return q.nr; })); } }); // bis 0.4 stand die Bezeichnung in P
        Object.assign(daten.einst, alt.einst); Object.assign(daten.ebenen, alt.ebenen); Object.assign(daten.fang, alt.fang); daten.kompass = alt.kompass !== false; }
   } catch (x) { setze("dateiHinweis", "Gespeicherte Punkte sind nicht lesbar."); }
@@ -143,6 +143,8 @@
     setze("ergTitel", e.geprueft ? "Geprüft" : "Kontrolle nicht bestanden");
     setze("ergText", e.geprueft ? v : v + " Mindestens eine der beiden Lösungen ist falsch. Bitte neu messen, wenn möglich mit mehr freiem Himmel.");
     $("ergForm").hidden = !e.geprueft;
+    var a = daten.amt.punkte.filter(function (p) { return p.art === "lage" && Math.hypot(p.e - e.e, p.n - e.n) < 1; })[0]; // Vergleich, wenn auf einem amtlichen Punkt gemessen wurde
+    if (a && e.geprueft) $("ergText").append(" Amtlicher Punkt " + a.nr + ": " + amtVergleich(a, e) + ".");
     $("nr").value = R.naechste(daten.punkte); $("bem").value = ""; setze("nrFehler", "");
     flaechen();
   }
@@ -260,7 +262,7 @@
   /* ---------- Planung und Datei ---------- */
   var plan = null, bild = null, index = null, v = { x: 0, y: 0, s: 5, w: 0, cx: 0, cy: 0 }, gezeigt = false;
   function planSetzen(p) {
-    plan = p; bild = p ? new K.Bild(p) : null; index = p ? new P.Index(p) : null; gezeigt = false; ziel = reg = fertig = davor = punkteSicht = null; tab = "karte"; wahl.clear(); folgen = false;
+    plan = p; bild = p ? new K.Bild(p) : null; index = p ? new P.Index(p) : null; gezeigt = false; ziel = reg = fertig = davor = punkteSicht = anker = null; tab = "karte"; wahl.clear(); folgen = false;
   }
   function melden(t) { setze("karteHinweis", t); }
   function holen() { melden(""); $("anzeige").close(); H.dateiHolen(); }
@@ -291,15 +293,17 @@
   };
 
   /* ---------- Abstecken: Karte, darunter genau ein Blatt und die Leiste ---------- */
-  var tab = "karte"; // offenes Blatt: karte, reg (Registrieren aufgeklappt) oder punkte
-  function nullpunkt() { var p = daten.soll[0] || daten.reg[0]; return plan ? plan.null : p ? [Math.round(p.e), Math.round(p.n)] : [0, 0]; }
+  var tab = "karte"; // offenes Blatt: karte, reg (Registrieren aufgeklappt), punkte oder amtlich
+  var anker = null; // bleibt fest, sonst springt die Karte beim ersten registrierten Punkt
+  function nullpunkt() { if (plan) return plan.null; var p = daten.soll[0] || daten.reg[0] || daten.amt.punkte[0]; return anker || (anker = p ? [Math.round(p.e), Math.round(p.n)] : null) || [0, 0]; }
   function lokal(e, n) { var a = nullpunkt(); return [e - a[0], n - a[1]]; }
   function ichLokal() { var o = ort(letzter); return o ? lokal(o.e, o.n) : null; }
   function sichtbar(o) { return daten.ebenen[o.eb] !== false; }
   function reiter(t) {
-    if (tab === "punkte" && t !== tab) { regTafel.schliessen(); $("karteBlatt").classList.remove("hoch"); ansicht(punkteSicht); punkteSicht = null; }
+    if (t !== tab) $("karteBlatt").classList.remove("hoch");
+    if (tab === "punkte" && t !== tab) { regTafel.schliessen(); ansicht(punkteSicht); punkteSicht = null; }
     var neu = t !== tab; tab = t; melden("");
-    if (t === "reg") { fertig = null; $("pNr").value = daten.nr; $("pBez").value = daten.bez; $("pBez").placeholder = ziel ? ziel.name : "ohne"; }
+    if (t === "reg") { fertig = null; $("pNr").value = daten.nr; $("pBez").value = daten.bez; $("pBez").placeholder = ziel ? ziel.bez || ziel.name : "ohne"; }
     if (t === "punkte" && neu) { fertig = null; regTafel.zeigen(); }
     zeigen(letzter);
     if (t === "punkte" && neu && daten.reg.length) { punkteSicht = ansicht(); passe(daten.reg.map(function (p) { return lokal(p.e, p.n); }).concat(!plan ? [] : [[bild.box[0], bild.box[1]], [bild.box[2], bild.box[3]]])); }
@@ -314,7 +318,7 @@
     g.addEventListener("pointerup", function (e) {
       if (y === null || reg) return;
       var d = e.clientY - y, b = $("karteBlatt").classList, hoch = b.contains("hoch"); y = null;
-      if (tab === "punkte") { if (d > 20 && !hoch) reiter("karte"); else { b.toggle("hoch", Math.abs(d) <= 20 ? !hoch : d < 0); male(); } }
+      if (tab === "punkte" || tab === "amtlich") { if (d > 20 && !hoch) reiter("karte"); else { b.toggle("hoch", Math.abs(d) <= 20 ? !hoch : d < 0); male(); } }
       else reiter(Math.abs(d) <= 20 ? tab === "reg" ? "karte" : "reg" : d < 0 ? "reg" : "karte");
     });
   })();
@@ -325,10 +329,10 @@
     v.cx = B / 2; v.cy = (H + 14) / 2; v.w = 0; v.s = Math.min(grenze || 60, (B - 56) / Math.max(xb - xa, 0.5), Math.max(20, H - 56) / Math.max(yb - ya, 0.5)); v.x = (xa + xb) / 2; v.y = (ya + yb) / 2 - 7 / v.s; male();
   }
   function karteZeigen() {
-    var l = daten.soll.concat(daten.reg), da = !!plan || l.length > 0;
-    $("ohnePlan").hidden = da; $("leiste").hidden = $("rund").hidden = !da;
+    var l = daten.soll.concat(daten.reg, sichtbar(AMT) ? daten.amt.punkte : []), da = !!plan || l.length > 0;
+    da = da || tab === "amtlich"; $("ohnePlan").hidden = da; $("leiste").hidden = $("rund").hidden = !da;
     blattZeigen(letzter, ort(letzter));
-    if (!gezeigt && da) { passe(plan ? [[bild.box[0], bild.box[1]], [bild.box[2], bild.box[3]]] : l.map(function (p) { return lokal(p.e, p.n); })); gezeigt = true; }
+    if (!gezeigt && (plan || l.length)) { passe(plan ? [[bild.box[0], bild.box[1]], [bild.box[2], bild.box[3]]] : l.map(function (p) { return lokal(p.e, p.n); })); gezeigt = true; }
     male();
   }
   var folgen = false, anfang = null, stufe = 0; // folgen: Die Karte läuft beim Gehen mit und zeigt dich und das Ziel
@@ -346,6 +350,7 @@
       v.cy = (f.H - 14) / 2; v.x = o[0]; v.y = o[1]; v.s = r / stufe; v.w = (b || 0) * Math.PI / 180;
     }
     if (bild) bild.male(f, v, daten.ebenen, !v.w && !(mit && stufe < 5));
+    if (!ziel && sichtbar(AMT)) daten.amt.punkte.slice().reverse().forEach(function (p) { K.amtlich(g, K.bild(v, lokal(p.e, p.n)), p.art); });
     if (!ziel) daten.soll.forEach(function (p) { K.soll(g, K.bild(v, lokal(p.e, p.n))); }); // unterwegs nur das eine Ziel zeigen
     if (ziel && ziel.linie) K.flucht(g, f, v, ziel.linie.map(function (p) { return lokal(p[0], p[1]); }));
     daten.reg.forEach(function (p) { K.markiert(g, K.bild(v, lokal(p.e, p.n)), wahl.has(p)); });
@@ -367,6 +372,8 @@
     if (reg || tab === "punkte") return;
     var tol = 24 / v.s, t = null, hatte = !!ziel || !!fertig, a = nullpunkt(); // 24 Bildpunkte: Finger statt Maus, im Planer sind es 12
     daten.soll.forEach(function (p) { var q = lokal(p.e, p.n), d = Math.hypot(q[0] - u[0], q[1] - u[1]); if (d <= tol && (!t || d < t.d)) t = { d: d, p: q, art: "end", name: p.nr + (p.bemerkung ? ", " + p.bemerkung : "") }; });
+    if (!t && sichtbar(AMT)) daten.amt.punkte.forEach(function (p) { var q = lokal(p.e, p.n), d = Math.hypot(q[0] - u[0], q[1] - u[1]); if (d <= tol && (!t || d < t.d)) t = { d: d, amt: p }; });
+    if (t && t.amt) return amtGehe(t.amt);
     t = t || (index ? index.fang(u, tol, { end: daten.fang.end, mitte: daten.fang.mitte, schnitt: daten.fang.schnitt, zentrum: daten.fang.zentrum, naechst: true }, null, sichtbar) : null);
     zielWeg(); melden(t || hatte ? "" : "Hier ist keine Linie. Näher heranzoomen und genau antippen.");
     if (!t) return;
@@ -384,7 +391,7 @@
   }
   /* Ziel setzen: Entfernung und Richtung erscheinen sofort */
   function gehe(z) {
-    davor = ansicht(); ziel = z; daten.bez = ""; $("pBez").value = ""; $("pBez").placeholder = z.name; // neues Ziel: Bezeichnung nicht vom vorigen übernehmen
+    davor = ansicht(); ziel = z; daten.bez = ""; $("pBez").value = ""; $("pBez").placeholder = z.bez || z.name; // neues Ziel: Bezeichnung nicht vom vorigen übernehmen
     fertig = null; folgen = false; stufe = 0;
     var o = ort(letzter); anfang = o ? R.weg(o, soll(o)).abstand : null;
     zeigen(letzter);
@@ -398,7 +405,7 @@
       l.className = "wahl"; i.type = "checkbox"; i.checked = ziel[k] !== false; i.onchange = function () { ziel[k] = i.checked; sichern(); male(); };
       f.className = klasse; f.textContent = zeichen || ""; f.setAttribute("aria-hidden", "true"); l.append(i, f, text); return l;
     }
-    $("ebenenListe").replaceChildren.apply($("ebenenListe"), P.EBENEN.filter(function (e) { return plan && plan.objekte.some(function (o) { return o.eb === e[0]; }); }).map(function (e) { return zeile(daten.ebenen, e[0], e[1], "farbe " + e[0]); }).concat([zeile(daten, "kompass", "Nach Blickrichtung drehen", "fangzeichen", "➤")]));
+    $("ebenenListe").replaceChildren.apply($("ebenenListe"), P.EBENEN.filter(function (e) { return plan && plan.objekte.some(function (o) { return o.eb === e[0]; }); }).map(function (e) { return zeile(daten.ebenen, e[0], e[1], "farbe " + e[0]); }).concat(daten.amt.punkte.length ? [zeile(daten.ebenen, AMT.eb, "Amtliche Festpunkte", "farbe amtlich")] : [], [zeile(daten, "kompass", "Nach Blickrichtung drehen", "fangzeichen", "➤")]));
     $("planWeg").hidden = !plan && !daten.soll.length;
     $("fangListe").replaceChildren.apply($("fangListe"), P.FANG.slice(0, 4).map(function (f) { return zeile(daten.fang, f[0], f[1], "fangzeichen", f[2]); }));
     $("planHinweise").replaceChildren.apply($("planHinweise"), (plan ? plan.hinweise : []).map(function (h) { var p = document.createElement("p"); p.textContent = h; return p; }));
@@ -432,13 +439,14 @@
       var w = o ? R.weg(o, soll(o), b) : null; name = ziel.name;
       if (!w) { art = "gelb"; icon = "uhr"; gross = "–"; text = "Keine Position"; }
       else {
-        var da = fix && !schlecht && w.abstand <= TREFFER;
+        var da = fix && !schlecht && w.abstand <= TREFFER && !ziel.grob;
         art = da ? "gruen" : fix && !schlecht ? "" : "gelb"; gross = strecke(w.abstand); if (da) icon = "haken"; else dreh = b === null ? Math.atan2(w.ost, w.nord) : Math.atan2(w.rechts, w.vor);
         text = !fix ? "Kein FIX, noch ungenau" : schlecht ? "Kontrolle weicht ab, bitte warten" : b !== null ? teil(w.vor, "vor", "zurück") + ", " + teil(w.rechts, "rechts", "links") : teil(w.nord, "N", "S") + ", " + teil(w.ost, "O", "W");
+        if (ziel.grob && w.abstand <= 3) text = "Hier suchen, Lage nur auf Meter bekannt";
         h = hoeheText(fix ? o.z : null);
       }
     }
-    $("ziel").hidden = !gross || tab === "punkte"; $("ziel").className = "ziel " + art + (reg ? " misst" : "");
+    $("ziel").hidden = !gross || tab === "punkte" || tab === "amtlich"; $("amtlich").hidden = tab !== "amtlich"; if (tab === "amtlich") amtWeiten(); $("ziel").className = "ziel " + art + (reg || fertig && fertig.neben && fertig.neben.text ? " misst" : "");
     if (gross) { Z.setze($("zielIcon"), icon); $("zielIcon").style.transform = "rotate(" + dreh + "rad)"; setze("abstand", gross); setze("zielName", name); setze("richtung", text); setze("hoehe", h); $("zielZu").hidden = !!fertig; $("zielZu").setAttribute("aria-label", reg ? "Abbrechen" : "Ziel aufheben"); }
     $("regForm").hidden = tab !== "reg" || !!reg; $("punkte").hidden = tab !== "punkte";
     if (tab === "reg") setze("regText", "Punkt " + nummer() + " registrieren");
@@ -475,23 +483,79 @@
     if (Date.now() - reg.seit > 90000) reg.text += ". Mehr freier Himmel hilft.";
   }
   function registriert(m, s) {
-    var o = { e: m.e, n: m.n }, p = { nr: reg.nr, bemerkung: daten.bez.trim() || (ziel ? ziel.name : ""), e: m.e, n: m.n, h: m.h - daten.einst.antenne, lage: s.probeLage, hoehe: s.probeHoehe, zeit: new Date().toISOString(), neben: ziel ? { m: R.weg(o, soll(o)).abstand, linie: !!ziel.linie } : null };
+    var o = { e: m.e, n: m.n }, p = { nr: reg.nr, bemerkung: daten.bez.trim() || (ziel ? ziel.bez || ziel.name : ""), e: m.e, n: m.n, h: m.h - daten.einst.antenne, lage: s.probeLage, hoehe: s.probeHoehe, zeit: new Date().toISOString(), neben: ziel ? { m: R.weg(o, soll(o)).abstand, linie: !!ziel.linie } : null };
+    if (ziel && ziel.amt) p.neben.text = amtVergleich(ziel.amt, p);
     daten.reg.push(p); reg = null; daten.nr = R.nummer(p.nr, daten.reg.map(function (q) { return q.nr; })); sichern();
     tab = "karte"; // klappt nach jedem Punkt wieder zu
     if (!ziel || !ziel.linie) zielWeg(); // Punkt erledigt: zurück zur Übersicht. Eine Flucht bleibt für den nächsten Punkt gewählt.
     fertig = p;
     if (navigator.vibrate) navigator.vibrate([150, 100, 150]);
   }
-  function neben(p) { return strecke(p.neben.m) + " daneben"; }
+  function neben(p) { return p.neben.text || strecke(p.neben.m) + " daneben"; }
 
   /* ---------- Registrierte Punkte ---------- */
-  var regTafel = new Tafel({ liste: "reg", id: "reg", zahl: true, melden: melden, offen: function () { return tab === "punkte"; }, neu: function () { zeigen(letzter); } }), wahl = regTafel.wahl;
+  var regTafel = new Tafel({ liste: "reg", id: "reg", zahl: true, melden: melden, offen: function () { return tab === "punkte"; }, neu: function () { zeigen(letzter); }, zusatz: function (p) { return p.neben && p.neben.text && !vonHandGeaendert(p) ? p.neben.text : ""; } }), wahl = regTafel.wahl;
   $("punkteZu").onclick = function () { reiter("karte"); };
   $("wahlWeg").onclick = function () { wahl.clear(); regTafel.neu(); };
   $("wahlZeigen").onclick = function () { $("karteBlatt").classList.remove("hoch"); passe(regTafel.gewaehlt().map(function (p) { return lokal(p.e, p.n); }), 30); };
   $("wahlLoeschen").onclick = function () { regTafel.loeschen(); };
   $("regTeilen").onclick = function () { teilen(daten.reg, "Absteckpunkte", true, melden); };
   $("wahlTeilen").onclick = function () { teilen(regTafel.gewaehlt(), "Absteckpunkte", true, melden); };
+
+  /* ---------- Amtliche Festpunkte in der Nähe (AFIS NRW) ---------- */
+  var AMT = { eb: "amtlich" }, sucht = false, amtZeilen = [];
+  function amtHolen(seite, felder) {
+    H.afisFelder(felder || "");
+    return fetch("afis/" + seite, { cache: "no-store" }).then(function (a) { if (!a.ok) throw new Error("AFIS NRW ist nicht erreichbar"); return a.text(); });
+  }
+  /* Gesucht wird um den eigenen Standort, ohne Position um die Kartenmitte */
+  function amtOrt() { var o = ort(letzter), a = nullpunkt(); return o ? { e: o.e, n: o.n } : v.cy && (a[0] || a[1]) ? { e: a[0] + v.x, n: a[1] + v.y, mitte: true } : null; }
+  function amtSuchen(r) {
+    var o = amtOrt(); if (sucht) return;
+    if (!o) { setze("amtText", "Noch keine Position. Station verbinden oder eine Planung öffnen, dann noch einmal suchen."); return; }
+    sucht = true; setze("amtText", "Verbindet mit AFIS NRW …"); amtZeigen();
+    (window.AmtlichBeispiel || A.suche)(o, r, amtHolen, function (t) { setze("amtText", t); }).then(function (l) {
+      sucht = false; daten.amt = { punkte: l, e: o.e, n: o.n, r: r, mitte: !!o.mitte, zeit: new Date().toISOString() }; daten.ebenen[AMT.eb] = true; sichern(); amtZeigen();
+      if (blatt !== "karte") return; karteZeigen(); if (l.length && !ziel) { var i = ichLokal(); passe(l.slice(0, 8).map(function (p) { return lokal(p.e, p.n); }).concat(i ? [i] : [])); gezeigt = true; }
+    }).catch(function (x) { sucht = false; amtZeigen(); setze("amtText", (x.message || "Der Abruf ist fehlgeschlagen") + ". Internet prüfen und noch einmal suchen."); });
+  }
+  function amtOeffnen() {
+    if (blatt !== "karte") { tab = "amtlich"; zeige("karte"); } else if (tab === "amtlich") return reiter("karte"); else reiter("amtlich");
+    karteZeigen(); amtZeigen(); var o = amtOrt(), a = daten.amt;
+    if (!a.zeit || o && !o.mitte && Math.hypot(o.e - a.e, o.n - a.n) > a.r / 2) amtSuchen(1000); // zuletzt woanders gesucht
+  }
+  $("amtRund").onclick = $("amtKoord").onclick = $("amtOhne").onclick = amtOeffnen;
+  $("amtZu").onclick = function () { reiter("karte"); karteZeigen(); };
+  $("amtNeu").onclick = function () { amtSuchen(1000); };
+  $("amtWeit").onclick = function () { amtSuchen(3000); };
+  function genauText(m) { return m < 0.01 ? komma(m * 1000, 0) + " mm" : m < 1 ? komma(m * 100, m < 0.1 && m * 100 % 1 > 0.01 ? 1 : 0) + " cm" : komma(m, 0) + " m"; }
+  function amtZeigen() {
+    var a = daten.amt, l = a.punkte, lage = l.filter(function (p) { return p.art === "lage"; }).length;
+    $("amtNeu").disabled = sucht; $("amtWeit").hidden = sucht || !a.zeit || a.r >= 3000;
+    if (!sucht) setze("amtText", !a.zeit ? "" : l.length ? lage + " mit genauer Lage, " + (l.length - lage) + " nur mit Höhe. Bis " + a.r / 1000 + " km um " + (a.mitte ? "die Kartenmitte" : "deinen Standort") + (window.AmtlichBeispiel ? ". Erfundene Beispielpunkte." : ", abgerufen am " + new Date(a.zeit).toLocaleDateString("de-DE") + " bei Geobasis NRW.") : "Im Umkreis von " + a.r / 1000 + " km ist kein Festpunkt verzeichnet.");
+    amtZeilen = [];
+    $("amtListe").replaceChildren.apply($("amtListe"), sucht ? [] : l.map(function (p) {
+      var li = document.createElement("li"), b = document.createElement("button"), t = document.createElement("span"), n = document.createElement("b"), w = document.createElement("strong"), d = document.createElement("button");
+      b.type = d.type = "button"; b.className = "fpZeile"; n.textContent = p.name || p.nr;
+      t.append(n, p.marke + (p.art === "lage" ? ", Lage auf " + (p.genau ? genauText(p.genau) : "unbekannt genau") + (p.jahr ? " (" + p.jahr + ")" : "") : ", NHN " + komma(p.nhn, 3) + "\u00a0m (" + p.jahr + ")"));
+      b.append(t, w); Z.setze(b, p.art === "lage" ? "fp" : "hfp", true); b.onclick = function () { reiter("karte"); amtGehe(p); };
+      d.className = "fpBlatt"; d.setAttribute("aria-label", "Amtlicher Nachweis mit Skizze zu " + p.nr); Z.setze(d, "blatt"); d.onclick = function () { melden(H.nachweis(p.nr)); };
+      amtZeilen.push([p, w]); li.append(b, d); return li;
+    }));
+    amtWeiten();
+  }
+  function amtWeiten() { var o = ort(letzter) || daten.amt; amtZeilen.forEach(function (z) { var t = strecke(Math.round(Math.hypot(z[0].e - o.e, z[0].n - o.n) + 0.5)); if (z[1].textContent !== t) z[1].textContent = t.replace(",00", ""); }); }
+  function amtGehe(p) {
+    if (tab === "amtlich") reiter("karte"); zielWeg(); melden("");
+    gehe({ name: (p.name ? p.name + ", " : "") + p.marke, bez: "AFIS " + p.nr, e: p.e, n: p.n, art: "end", amt: p, grob: p.art === "hoehe" }); var i = ichLokal(), q = lokal(p.e, p.n); if (!folgen) { passe(i ? [q, i] : [q], 30); gezeigt = true; }
+  }
+  /* Gemessener Punkt gegen amtlichen Wert. Lagefestpunkt: ellipsoidische Höhe, damit die Geoidhöhe keine Rolle spielt. Höhenfestpunkt: Höhe des Bolzens über dem gemessenen Boden, mit dem Maßband prüfbar. */
+  function amtVergleich(a, p) {
+    function mass(m) { m = Math.abs(m); return m < 1 ? komma(m * 100, 1) + " cm" : komma(m, 3) + " m"; }
+    if (a.art === "hoehe") { var h = hoehe(p); if (h === null) return "Für den Höhenvergleich fehlt die Geoidhöhe"; return "Festpunkt liegt " + mass(a.nhn - h) + (a.nhn >= h ? " höher" : " tiefer") + " als dein Punkt"; }
+    var t = "Lage " + mass(Math.hypot(p.e - a.e, p.n - a.n)) + " daneben"; if (typeof a.hell !== "number") return t;
+    return t + ", Höhe " + mass(p.h - a.hell) + (p.h >= a.hell ? " höher" : " tiefer");
+  }
 
   /* ---------- Einstellungen ---------- */
   $("auf").onclick = function () {

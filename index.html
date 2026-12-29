@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>RTK Festpunkt</title>
+<title>RTK</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -16,6 +16,7 @@
   <button id="auf" class="kopf klein" type="button" aria-label="Einstellungen" data-ic="zahn"></button>
 </header>
 <p id="beispiel" class="beispiel" hidden>Beispieldaten, keine echte Messung</p>
+<a class="laden" href="RTK.apk" download>App fürs Handy laden (Android)</a>
 
 <main>
   <!-- 1. Anmelden -->
@@ -60,6 +61,7 @@
     </dl>
     <p class="klein">ETRS89 / UTM Zone 32, Stabspitze am Boden</p>
     <button id="messen" class="haupt" type="button">Punkt messen</button>
+    <button id="amtKoord" type="button">Amtliche Festpunkte in der Nähe</button>
     <div class="tk"><b id="fpTitel">Festpunkte</b><button id="fpRueck" type="button" data-ic="undo" aria-label="Rückgängig"></button><button id="fpTeilen" type="button" data-ic="teil" aria-label="Punktdatei teilen"></button><button id="fpLoeschen" type="button" data-ic="tonne" aria-label="Auswahl löschen" hidden></button><button id="fpWeg" type="button" data-ic="zu" aria-label="Auswahl aufheben" hidden></button></div>
     <p id="fpLeer">Noch keine Punkte. Für die Stationierung mindestens drei messen, weit auseinander am Rand des Baufelds.</p>
     <div id="fpTafel" class="tafel"><table>
@@ -74,13 +76,14 @@
   <section id="b_karte" class="blatt" hidden>
     <div id="raum">
       <canvas id="karte" role="img" aria-label="Karte der Planung. Linienende oder Linie antippen."></canvas>
-      <div id="rund"><button id="ebenen" type="button" data-ic="ebenen" aria-label="Ebenen und Punktfang"></button><button id="standort" type="button" data-ic="stand" aria-label="Mein Standort"></button></div>
+      <div id="rund"><button id="amtRund" type="button" data-ic="fp" aria-label="Amtliche Festpunkte in der Nähe"></button><button id="ebenen" type="button" data-ic="ebenen" aria-label="Ebenen und Punktfang"></button><button id="standort" type="button" data-ic="stand" aria-label="Mein Standort"></button></div>
     </div>
     <div id="karteBlatt">
       <button id="griff" type="button" aria-label="Blatt auf- oder zuklappen"></button>
       <div id="ohnePlan">
         <p><b>Noch keine Planung.</b> Projektdatei aus dem Baufeldplaner öffnen oder eine Punktdatei laden.</p>
         <button id="ladenKarte" class="haupt" type="button">Datei öffnen</button>
+        <button id="amtOhne" type="button">Amtliche Festpunkte in der Nähe</button>
       </div>
       <div id="ziel" class="ziel" hidden>
         <span class="pf"><span id="zielIcon"></span></span><strong id="abstand" aria-live="polite">–</strong>
@@ -100,6 +103,12 @@
           <thead><tr><th id="regAlle"></th><th>P<small>Nr.</small></th><th>R<small>Rechtswert</small></th><th>H<small>Hochwert</small></th><th>Z<small>Höhe NHN</small></th><th>B<small>Bezeichnung</small></th></tr></thead>
           <tbody id="regListe"></tbody>
         </table></div>
+      </div>
+      <div id="amtlich" hidden>
+        <div class="tk"><b>Amtliche Festpunkte</b><button id="amtNeu" type="button" data-ic="neu" aria-label="Hier neu suchen"></button><button id="amtZu" type="button" data-ic="zu" aria-label="Schließen"></button></div>
+        <p id="amtText" class="klein" aria-live="polite"></p>
+        <ul id="amtListe"></ul>
+        <button id="amtWeit" type="button">Umkreis auf 3 km vergrößern</button>
       </div>
       <p id="karteHinweis" class="fehler" role="alert"></p>
     </div>
@@ -174,6 +183,7 @@
 <script src="plan.js"></script>
 <script src="karte.js"></script>
 <script src="zeichen.js"></script>
+<script src="amtlich.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
