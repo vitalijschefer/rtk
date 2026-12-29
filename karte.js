@@ -90,13 +90,14 @@
     [[ROT, -14], ["#9fb0bf", 14]].forEach(function (z) { g.fillStyle = z[0]; g.beginPath(); g.moveTo(0, z[1]); g.lineTo(5, 0); g.lineTo(-5, 0); g.fill(); }); g.restore();
   }
 
-  /* Schieben mit einem, Zoomen mit zwei Fingern, Antippen meldet Stelle in m */
-  function bedienen(c, v, vorher, geaendert, tipp) {
-    var f = new Map(), weit = 0, viele = false;
+  /* Schieben mit einem, Zoomen mit zwei Fingern, Antippen und langes Drücken melden die Stelle in m */
+  function bedienen(c, v, vorher, geaendert, tipp, lang) {
+    var f = new Map(), weit = 0, viele = false, uhr = 0;
     function mitte() { var a = Array.from(f.values()); return a.reduce(function (m, p) { return [m[0] + p[0] / a.length, m[1] + p[1] / a.length]; }, [0, 0]); }
     function spanne() { var a = Array.from(f.values()); return a.length < 2 ? 0 : Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); }
     function ort(e) { var r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
-    c.addEventListener("pointerdown", function (e) { c.setPointerCapture(e.pointerId); if (!f.size) { weit = 0; viele = false; } f.set(e.pointerId, ort(e)); if (f.size > 1) viele = true; });
+    c.addEventListener("pointerdown", function (e) { c.setPointerCapture(e.pointerId); if (!f.size) { weit = 0; viele = false; } f.set(e.pointerId, ort(e)); if (f.size > 1) viele = true; clearTimeout(uhr); if (!viele) uhr = setTimeout(function () { var p = f.get(e.pointerId); if (!p || viele || weit >= 8) return; viele = true; lang(welt_(v, p[0], p[1])); }, 550); }); // danach zählt es nicht mehr als Tipp
+    c.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     c.addEventListener("pointermove", function (e) {
       if (!f.has(e.pointerId)) return;
       var a = mitte(), sa = spanne(); f.set(e.pointerId, ort(e)); var b = mitte(), sb = spanne();
@@ -104,7 +105,7 @@
       if (sa && sb) zoom(v, sb / sa, a);
       v.x -= (b[0] - a[0]) / v.s; v.y += (b[1] - a[1]) / v.s; geaendert();
     });
-    function ende(e) { var p = f.get(e.pointerId); if (!p) return; f.delete(e.pointerId); if (e.type === "pointerup" && !viele && weit < 8) tipp(welt_(v, p[0], p[1])); }
+    function ende(e) { var p = f.get(e.pointerId); if (!p) return; f.delete(e.pointerId); clearTimeout(uhr); if (e.type === "pointerup" && !viele && weit < 8) tipp(welt_(v, p[0], p[1])); }
     c.addEventListener("pointerup", ende); c.addEventListener("pointercancel", ende);
     c.addEventListener("wheel", function (e) { e.preventDefault(); vorher(); zoom(v, e.deltaY < 0 ? 1.25 : 0.8, ort(e)); geaendert(); }, { passive: false });
   }

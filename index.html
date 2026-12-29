@@ -38,14 +38,15 @@
 
   <!-- 2. Karte, darunter genau ein Blatt und die Leiste -->
   <section id="b_karte" class="blatt" hidden>
+    <div id="lage"><div><span>Rechtswert</span><b id="wE">–</b></div><div><span>Hochwert</span><b id="wN">–</b></div><div><span id="tH">Höhe NHN</span><b id="wH">–</b></div></div>
     <div id="raum">
-      <canvas id="karte" role="img" aria-label="Karte der Planung. Linienende oder Linie antippen."></canvas>
+      <canvas id="karte" role="img" aria-label="Karte. Ecke, Linie oder Punkt antippen."></canvas>
       <div id="rund"><button id="amtRund" type="button" data-ic="fp" aria-label="Amtliche Festpunkte in der Nähe"></button><button id="ebenen" type="button" data-ic="ebenen" aria-label="Ebenen und Punktfang"></button><button id="standort" type="button" data-ic="stand" aria-label="Mein Standort"></button></div>
     </div>
     <div id="karteBlatt">
       <button id="griff" type="button" aria-label="Blatt auf- oder zuklappen"></button>
       <div id="ohnePlan">
-        <p><b>Noch keine Planung.</b> Projektdatei aus dem Baufeldplaner oder Punktdatei laden.</p>
+        <p><b>Noch keine Planung.</b> Projektdatei aus dem Baufeldplaner oder Punktdatei laden. Ohne Planung: Flurstück antippen oder freie Stelle lange drücken.</p>
         <button id="ladenKarte" type="button">Datei öffnen</button>
       </div>
       <div id="status" hidden>
@@ -60,20 +61,22 @@
           <li id="sKorr"><b>Korrekturen</b><span id="wKorr"></span></li>
           <li id="sSat"><b>Satelliten</b><span id="wSat"></span></li>
         </ul>
+        <button id="stabFrage" type="button">Stab richtig einstellen</button>
         <button id="bericht" type="button" data-ic="teil">Messbericht teilen</button>
         <p class="klein">Enthält Zeiten, Satelliten und den ungefähren Ort, keine Zugangsdaten.</p>
       </div>
       <div id="ziel" class="ziel" hidden>
         <span class="pf"><span id="zielIcon"></span></span><strong id="abstand" aria-live="polite">–</strong>
-        <span class="n"><b id="zielName"></b><span id="richtung"></span><span id="hoehe"></span></span>
+        <span class="n"><b id="zielName"></b><span id="richtung"></span><span id="koord"></span></span>
         <button id="zielZu" type="button" data-ic="zu"></button>
       </div>
       <progress id="balken" max="100" value="0" aria-label="Fortschritt der Messung" hidden></progress>
       <form id="regForm" hidden>
-        <div class="live"><div><span>Rechtswert</span><b id="wE">–</b></div><div><span>Hochwert</span><b id="wN">–</b></div><div><span id="tH">Höhe NHN</span><b id="wH">–</b></div><button id="regZu" type="button" data-ic="zu" aria-label="Schließen"></button></div>
+        <div class="tk"><b>Messen</b><button id="regZu" type="button" data-ic="zu" aria-label="Schließen"></button></div>
         <div class="pb"><label for="pNr"><b>P</b> Nummer</label><label for="pBez"><b>B</b> Bezeichnung</label>
         <input id="pNr" inputmode="numeric" autocomplete="off" maxlength="9" enterkeyhint="done"><input id="pBez" autocomplete="off" autocapitalize="sentences" spellcheck="false" maxlength="60" enterkeyhint="done"></div>
         <button id="fest" type="button" role="switch" aria-checked="false"><span><b>Festpunkt</b><span id="festText"></span></span><i></i></button>
+        <p id="genau" class="klein"></p>
         <button id="registrieren" class="haupt" type="submit"><span id="regIcon"></span><span id="regText"></span></button>
       </form>
       <div id="punkte" hidden>
@@ -108,15 +111,25 @@
   <button id="zugWeg" type="button">Von SAPOS abmelden</button>
   <form id="einstForm">
     <label>Antennenhöhe über dem Boden (m)<input id="eAnt" inputmode="decimal"></label>
-    <label>Geoidhöhe GCG2016 (m)<input id="eGeo" inputmode="decimal" placeholder="für Höhen über NHN"></label>
-    <p class="klein">Differenz zwischen ellipsoidischer Höhe und NHN am Baufeld. Ohne diesen Wert zeigt die App keine NHN-Höhen und schreibt keine Punktdatei.</p>
+    <label>Geoidhöhe (m)<input id="eGeo" inputmode="decimal"></label>
+    <p class="klein">Leer lassen: In NRW rechnet die App sie für jeden Punkt selbst aus. Grundlage ist das amtliche Quasigeoid GCG2016 (© Bundesamt für Kartographie und Geodäsie, CC BY 4.0, Ausschnitt).</p>
     <label>Grenzwert Lage (cm)<input id="eLage" inputmode="decimal"></label>
     <label>Grenzwert Höhe (cm)<input id="eHoehe" inputmode="decimal"></label>
     <label class="wahl"><input id="eBei" type="checkbox"> BeiDou mitrechnen</label>
     <p id="einstFehler" class="fehler" role="alert"></p>
     <button class="haupt" type="submit">Übernehmen</button>
   </form>
+  <button id="stabFrage2" type="button">Stab richtig einstellen</button>
   <button id="zu" type="button">Schließen</button>
+</dialog>
+
+<dialog id="stabHilfe" aria-labelledby="stabTitel">
+  <h2 id="stabTitel">Stab richtig einstellen</h2>
+  <svg id="stabBild" viewBox="0 0 320 230" aria-hidden="true"></svg>
+  <p id="stabSatz">Das Licht unter „M“ muss 3-mal grün blinken: Betriebsart 3, Handgerät.</p>
+  <p>Blinkt es anders: „M“ 2 Sekunden halten, bis es gelb wird. Einmal kurz drücken und 2 Sekunden warten. Wiederholen, bis es 3-mal grün blinkt.</p>
+  <p class="klein">Ein und aus: mittlere Taste kurz und sofort noch einmal etwas länger drücken.</p>
+  <button id="stabZu" class="haupt" type="button">Schließen</button>
 </dialog>
 
 <dialog id="frage">
@@ -146,6 +159,7 @@
 <script src="zeichen.js"></script>
 <script src="amtlich.js"></script>
 <script src="geo.js"></script>
-<script src="app.js"></script>
+<script src="geoid.js"></script>
+<script src="app.js"></script><script src="hilfe.js"></script>
 </body>
 </html>

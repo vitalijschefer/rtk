@@ -22,7 +22,7 @@
       module: { Baustelleneinrichtung: { objects: [o("buero6", "Bürocontainer 20′", -20, 20, 0, 6.058, 2.438), o("buero6", "Bürocontainer 20′", -13.9, 20, 0, 6.058, 2.438), o("san6", "Sanitärcontainer 20′", -7.8, 20, 0, 6.058, 2.438), o("kran", "Turmdrehkran", 15.5, 6, 20, 4.6, 4.6), o("mulde7_0", "Absetzmulde", 18.5, -16, 90, 3.6, 1.8), w("strasse", "Baustraße", [[-24, 14], [4, 14], [19, 17]], 0, 4), w("zaun", "Bauzaun", zaun, 3.5, 0.25), w("lager", "Lagerfläche", [[8, -4], [19, -4], [19, -12], [8, -12]], 0, 0)] },
         Grubenmodell: { arStd: "0.50", unterbau: [], fl: [{ id: "f1", name: "Fläche 1", ring: [r(-20, -18), r(3, -18), r(3, 6), r(-9, 6), r(-9, -2), r(-20, -2)], ar: "", seiten: [] }] } } });
   }
-  var muster = JSON.stringify({ soll: [], reg: [], nr: "1", bez: "", einst: { geoid: 46.2 } }), PLAN = SPEICHER + "-plan";
+  var muster = JSON.stringify({ soll: [], reg: [], nr: "1", bez: "" }), PLAN = SPEICHER + "-plan";
   /* Luftbild und Flurstücke sind echt und kommen direkt von Geobasis NRW, dieselben Adressen wie in Geobasis.java */
   window.GeoAdresse = function (n) {
     var z = n.match(/\d+/g).map(Number), luft = n[0] === "l", k = luft ? z.shift() : 256, b = [z[0] * k, z[1] * k, z[0] * k + k, z[1] * k + k].join(","), ks = "http://www.opengis.net/def/crs/EPSG/0/25832";

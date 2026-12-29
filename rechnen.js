@@ -17,6 +17,13 @@
     return { e: 500000 + 0.9996 * A * E, n: 0.9996 * A * N };
   }
 
+  /* Umkehrung von utm: Breite und Länge in Grad, auf 0,1 mm */
+  function geo(e, n) {
+    var b = n / 111250, l = 9 + (e - 500000) / (111320 * Math.cos(b * Math.PI / 180));
+    for (var i = 0; i < 6; i++) { var u = utm(b, l); b += (n - u.n) / 111250; l += (e - u.e) / (111320 * Math.cos(b * Math.PI / 180)); }
+    return { breite: b, laenge: l };
+  }
+
   var VORGABE = { antenne: 1.802, geoid: null, grenzeLage: 0.03, grenzeHoehe: 0.05, dauer: 30, werte: 10, streuung: 0.02 };
 
   function mittel(w) {
@@ -107,11 +114,11 @@
   function pruefwort(p) { return "geprueft_" + Math.max(1, Math.ceil(Math.max(p.lage, p.hoehe) * 100 - 1e-6)) + "cm"; }
 
   /* Punktnummer Rechtswert Hochwert Z Bemerkung (bei Festpunkten mit Prüfvermerk), getrennt durch ein Leerzeichen, ohne Kopfzeile */
-  function prhzb(punkte, geoid) { // Von Hand geänderte Koordinaten gelten nie als geprüft.
-    if (typeof geoid !== "number" || !isFinite(geoid)) throw new Error("Geoidhöhe fehlt");
+  function prhzb(punkte, geoid) { // geoid: fester Wert oder Funktion je Punkt. Von Hand geänderte Koordinaten gelten nie als geprüft.
     return punkte.map(function (p) {
+      var u = typeof geoid === "function" ? geoid(p) : geoid; if (typeof u !== "number" || !isFinite(u)) throw new Error("Geoidhöhe fehlt");
       var b = [p.bemerkung ? wort(p.bemerkung) : "", p.hand && Object.keys(p.hand).length ? "von_Hand" : p.fest ? pruefwort(p) : ""].filter(Boolean).join("_");
-      return [wort(p.nr), p.e.toFixed(3), p.n.toFixed(3), (p.h - geoid).toFixed(3), b].filter(Boolean).join(" ") + "\r\n";
+      return [wort(p.nr), p.e.toFixed(3), p.n.toFixed(3), (p.h - u).toFixed(3), b].filter(Boolean).join(" ") + "\r\n";
     }).join("");
   }
 
@@ -155,6 +162,6 @@
     return String(n);
   }
 
-  var alles = { utm: utm, Messung: Messung, Kurz: Kurz, kontrolle: kontrolle, prhzb: prhzb, pruefwort: pruefwort, wort: wort, zahl: zahl, nummer: nummer, lesen: lesen, pruefe: pruefe, weg: weg, VORGABE: VORGABE };
+  var alles = { utm: utm, geo: geo, Messung: Messung, Kurz: Kurz, kontrolle: kontrolle, prhzb: prhzb, pruefwort: pruefwort, wort: wort, zahl: zahl, nummer: nummer, lesen: lesen, pruefe: pruefe, weg: weg, VORGABE: VORGABE };
   if (typeof module === "object" && module.exports) module.exports = alles; else welt.Rechnen = alles;
 })(this);

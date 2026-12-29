@@ -47,6 +47,9 @@ body.voll #prototyp, body.voll .laden { display: none; }
 .farbe.plan { background: #8d99a5; }
 .farbe.amtlich { background: #6b2fa0; }
 #b_karte { height: 100%; margin: 0; gap: 0; font-size: 15px; line-height: 1.28; font-variant-numeric: tabular-nums; }
+#lage { flex: none; width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 4px 14px 5px; background: #fff; border-bottom: 1px solid var(--linie); position: relative; }
+#lage span { display: block; font-size: 11.5px; line-height: 1.2; color: #4a6276; } #lage b { font-size: 16.5px; line-height: 1.2; white-space: nowrap; }
+#lage.ungenau b { color: var(--gelb); } #lage.ohne b { color: #8296a7; }
 #raum { flex: 1; min-height: 0; width: 100%; position: relative; }
 #karte { position: absolute; inset: 0; width: 100%; height: 100%; background: #f7f9fb; touch-action: none; }
 #rund { position: absolute; right: 10px; bottom: 26px; display: grid; gap: 9px; }
@@ -66,7 +69,7 @@ body.voll #prototyp, body.voll .laden { display: none; }
 .tk button[hidden] { display: none; }
 .zelle small { display: block; font-size: 10.5px; line-height: 1.2; color: #4a6276; padding-bottom: 3px; }
 #karteBlatt.hoch { height: calc(100% - 66px - 60px); display: flex; flex-direction: column; }
-#raum:has(+ .hoch) #rund { display: none; }
+#raum:has(+ .hoch) #rund, #raum:has(+ #karteBlatt > #status:not([hidden])) #rund { display: none; } /* sonst liegen die Tasten über den Koordinaten */
 #karteBlatt.hoch #griff { flex: none; } #karteBlatt.hoch #punkte, #karteBlatt.hoch #amtlich { flex: 1; min-height: 0; display: flex; flex-direction: column; } #karteBlatt.hoch #regTafel, #karteBlatt.hoch #amtListe { max-height: none; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 .c0 { width: 30px; } .c1 { width: 28px; } .c2 { width: 71px; } .c3 { width: 78px; } .c4 { width: 53px; }
@@ -121,15 +124,12 @@ progress { display: block; width: 100%; height: 12px; margin: 8px 0; accent-colo
 .ziel strong { align-self: end; font-size: 31px; line-height: 1.1; white-space: nowrap; }
 .ziel .n { grid-area: 2 / 2 / 3 / 4; align-self: start; min-width: 0; font-size: 14px; line-height: 1.35; color: #4a6276; }
 .ziel .n b { display: block; color: var(--blau); font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ziel .n span { display: block; }
+.ziel .n span { display: block; white-space: pre-line; }
 #zielZu { grid-area: 1 / 3; width: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; display: grid; place-items: center; color: #5a7186; }
 .ziel.gruen .pf { background: var(--gruen); } .ziel.gruen strong { color: var(--gruen); }
 .ziel.gelb .pf { background: var(--gelb); } .ziel.gelb strong { color: var(--gelb); }
 .ziel.misst strong { font-size: 25px; } .ziel.misst .n b { white-space: normal; }
 /* Messen: aktuelle Lage, Nummer und Bezeichnung, Schalter Festpunkt */
-.live { display: grid; grid-template-columns: auto auto auto 40px; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.live span { display: block; font-size: 12px; color: #4a6276; } .live b { font-size: 16px; white-space: nowrap; }
-.live button { width: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; display: grid; place-items: center; color: #5a7186; }
 .pb { display: grid; grid-template-columns: 84px 1fr; }
 .pb label { margin: 0; padding: 4px 10px; font-size: 12.5px; color: #4a6276; background: #e6eef5; border: 1px solid #c3d0dc; border-bottom: 0; }
 .pb label b { color: var(--blau); font-size: 14px; }
@@ -151,3 +151,11 @@ progress { display: block; width: 100%; height: 12px; margin: 8px 0; accent-colo
 #leiste button { flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 10px; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; position: relative; }
 #leiste button[aria-pressed="true"] { color: var(--haupt); background: #ffedf1; }
 #leiste #tabReg { flex: 2.6; flex-direction: row; gap: 8px; border-radius: 12px; font-size: 17px; background: var(--haupt); }
+#genau { margin: 0; font-size: 12.5px; }
+#genau.gut { color: var(--gruen); }
+/* Erklärung zum Stab */
+#stabBild { display: block; width: 100%; height: auto; }
+#stabSatz { margin: 8px 0; font-size: 18px; font-weight: 700; } #stabHilfe p { line-height: 1.35; }
+.sKopf { fill: #2b2d2f; stroke: #111; stroke-width: 1; } .sNaht { stroke: #0c0d0e; stroke-width: 1.5; } .sSchild { fill: #1d1f21; stroke: #3b3e41; } .sZeilen { stroke: #7d8287; stroke-width: 1.5; } .sName { fill: #e8eaec; font-size: 11px; font-weight: 700; } .sStange { fill: #16181a; }
+.sFeld { fill: #0c0d0e; } .sTaste { fill: #34383c; stroke: #8d9399; } .sZeichen { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; } .sM { fill: #fff; font-size: 16px; font-weight: 700; } .sRing { fill: none; stroke: #fff; stroke-width: 3.5; } .sFinger { fill: #f0c9a6; stroke: #7a5233; stroke-width: 1.5; }
+.sZahl { fill: var(--gruen); font-size: 34px; font-weight: 700; } .sWort { fill: var(--blau); font-size: 14px; font-weight: 700; } .falsch { fill: var(--rot); } .sWort.richtig { fill: var(--gruen); }
