@@ -106,11 +106,11 @@
   }
   function pruefwort(p) { return "geprueft_" + Math.max(1, Math.ceil(Math.max(p.lage, p.hoehe) * 100 - 1e-6)) + "cm"; }
 
-  /* Punktnummer Rechtswert Hochwert Z Bemerkung, getrennt durch ein Leerzeichen, ohne Kopfzeile */
-  function prhzb(punkte, geoid, wieGezeigt) { // wieGezeigt: ohne Prüfvermerk. Von Hand geänderte Koordinaten gelten nie als geprüft.
+  /* Punktnummer Rechtswert Hochwert Z Bemerkung (bei Festpunkten mit Prüfvermerk), getrennt durch ein Leerzeichen, ohne Kopfzeile */
+  function prhzb(punkte, geoid) { // Von Hand geänderte Koordinaten gelten nie als geprüft.
     if (typeof geoid !== "number" || !isFinite(geoid)) throw new Error("Geoidhöhe fehlt");
     return punkte.map(function (p) {
-      var b = [p.bemerkung ? wort(p.bemerkung) : "", p.hand && Object.keys(p.hand).length ? "von_Hand" : wieGezeigt ? "" : pruefwort(p)].filter(Boolean).join("_");
+      var b = [p.bemerkung ? wort(p.bemerkung) : "", p.hand && Object.keys(p.hand).length ? "von_Hand" : p.fest ? pruefwort(p) : ""].filter(Boolean).join("_");
       return [wort(p.nr), p.e.toFixed(3), p.n.toFixed(3), (p.h - geoid).toFixed(3), b].filter(Boolean).join(" ") + "\r\n";
     }).join("");
   }
@@ -155,13 +155,6 @@
     return String(n);
   }
 
-  /* nächste freie Punktnummer: FP1, FP2, … */
-  function naechste(punkte) {
-    var n = 0;
-    punkte.forEach(function (p) { var m = /^FP(\d+)$/.exec(p.nr); if (m) n = Math.max(n, Number(m[1])); });
-    return "FP" + (n + 1);
-  }
-
-  var alles = { utm: utm, Messung: Messung, Kurz: Kurz, kontrolle: kontrolle, prhzb: prhzb, pruefwort: pruefwort, wort: wort, zahl: zahl, naechste: naechste, nummer: nummer, lesen: lesen, pruefe: pruefe, weg: weg, VORGABE: VORGABE };
+  var alles = { utm: utm, Messung: Messung, Kurz: Kurz, kontrolle: kontrolle, prhzb: prhzb, pruefwort: pruefwort, wort: wort, zahl: zahl, nummer: nummer, lesen: lesen, pruefe: pruefe, weg: weg, VORGABE: VORGABE };
   if (typeof module === "object" && module.exports) module.exports = alles; else welt.Rechnen = alles;
 })(this);

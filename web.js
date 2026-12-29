@@ -22,9 +22,14 @@
       module: { Baustelleneinrichtung: { objects: [o("buero6", "Bürocontainer 20′", -20, 20, 0, 6.058, 2.438), o("buero6", "Bürocontainer 20′", -13.9, 20, 0, 6.058, 2.438), o("san6", "Sanitärcontainer 20′", -7.8, 20, 0, 6.058, 2.438), o("kran", "Turmdrehkran", 15.5, 6, 20, 4.6, 4.6), o("mulde7_0", "Absetzmulde", 18.5, -16, 90, 3.6, 1.8), w("strasse", "Baustraße", [[-24, 14], [4, 14], [19, 17]], 0, 4), w("zaun", "Bauzaun", zaun, 3.5, 0.25), w("lager", "Lagerfläche", [[8, -4], [19, -4], [19, -12], [8, -12]], 0, 0)] },
         Grubenmodell: { arStd: "0.50", unterbau: [], fl: [{ id: "f1", name: "Fläche 1", ring: [r(-20, -18), r(3, -18), r(3, 6), r(-9, 6), r(-9, -2), r(-20, -2)], ar: "", seiten: [] }] } } });
   }
-  var muster = JSON.stringify({ punkte: [], soll: [], reg: [], nr: "1", bez: "", einst: { geoid: 46.2 } }), PLAN = SPEICHER + "-plan";
+  var muster = JSON.stringify({ soll: [], reg: [], nr: "1", bez: "", einst: { geoid: 46.2 } }), PLAN = SPEICHER + "-plan";
+  /* Luftbild und Flurstücke sind echt und kommen direkt von Geobasis NRW, dieselben Adressen wie in Geobasis.java */
+  window.GeoAdresse = function (n) {
+    var z = n.match(/\d+/g).map(Number), luft = n[0] === "l", k = luft ? z.shift() : 256, b = [z[0] * k, z[1] * k, z[0] * k + k, z[1] * k + k].join(","), ks = "http://www.opengis.net/def/crs/EPSG/0/25832";
+    return luft ? "https://www.wms.nrw.de/geobasis/wms_nw_dop?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=nw_dop_rgb&STYLES=&CRS=EPSG:25832&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg&BBOX=" + b : "https://ogc-api.nrw.de/lika/v1/collections/flurstueck/items?f=json&limit=1000&crs=" + ks + "&bbox-crs=" + ks + "&bbox=" + b;
+  };
   window.Handy = {
-    grenzen: function () { },
+    version: function () { return "Webseite"; }, grenzen: function () { },
     planLaden: function () { try { var p = localStorage.getItem(PLAN); return p === null ? beispiel() : p; } catch (x) { return beispiel(); } },
     planAblegen: function (x) { try { localStorage.setItem(PLAN, x); return true; } catch (f) { return false; } },
     stand: function () {
@@ -32,7 +37,7 @@
       if (z) { var de = z.e - ist.e, dn = z.n - ist.n, w = Math.hypot(de, dn), k = w < 0.012 ? 0 : Math.min(1.8, w * 0.3) / w; ist.e += de * k; ist.n += dn * k; } // geht von selbst auf den gewählten Punkt zu
       var proben = art === "fix" && !steht ? Math.floor((s - 5) / 15) : 0;
       var g = geo(ist.e + rausch(art === "fix" ? 0.006 : 0.4), ist.n + rausch(art === "fix" ? 0.006 : 0.4));
-      return JSON.stringify({ stand: art, lauf: lauf, breite: g.b, laenge: g.l, hoehe: 112.3 + rausch(0.01), satelliten: 17, alter: 1, ratio: 9, epoche: Math.floor(steht ? t * 6 : t * 2), rechnet: angemeldet, sapos: 3, saposText: "", korrekturen: s > 1 ? 9 : 0, folge: lauf, proben: proben, probeAlter: proben ? (s - 5) % 15 : -1, probeLage: 0.007, probeHoehe: 0.011, gps: 8, glonass: 5, galileo: 6, beidou: 7, station: s < 1 ? "fehlt" : "gut", stationText: "Beispieldaten", netz: "WLAN" });
+      return JSON.stringify({ stand: art, lauf: lauf, breite: g.b, laenge: g.l, hoehe: 112.3 + rausch(0.01), satelliten: 17, alter: 1, ratio: 9, epoche: Math.floor(steht ? t * 6 : t * 2), rechnet: angemeldet, sapos: 3, saposText: "", korrekturen: s > 1 ? Math.floor(t * 2) : 0, basis: 19, basisWeg: 0.01, snr: 44, messungen: Math.floor(t * 2), fehlerhaft: 0, bahnen: 60, folge: lauf, proben: proben, probeAlter: proben ? (s - 5) % 15 : -1, probeLage: 0.007, probeHoehe: 0.011, gps: 8, glonass: 5, galileo: 6, beidou: 7, station: s < 1 ? "fehlt" : "gut", stationText: "Beispieldaten", netz: "WLAN" });
     },
     neuRechnen: function (bewegt) { steht = !bewegt; start = t - 1; return ++lauf; },
     stationErlauben: function () { },

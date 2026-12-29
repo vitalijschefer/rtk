@@ -4,15 +4,14 @@
 <meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://www.wms.nrw.de https://ogc-api.nrw.de; base-uri 'none'; form-action 'none'">
 <title>RTK</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header>
-  <button id="zurueck" class="kopf" type="button" aria-label="Zurück" data-ic="links" hidden></button>
   <h1 id="titel">RTK</h1>
-  <span id="chip" class="chip" data-art="aus" aria-live="polite">–</span>
+  <button id="chip" class="chip" type="button" data-art="aus" aria-label="Verbindung ansehen"><span id="chipText">–</span></button>
   <button id="auf" class="kopf klein" type="button" aria-label="Einstellungen" data-ic="zahn"></button>
 </header>
 <p id="beispiel" class="beispiel" hidden>Beispieldaten, keine echte Messung</p>
@@ -37,42 +36,7 @@
     </form>
   </section>
 
-  <!-- 2. Verbinden -->
-  <section id="b_start" class="blatt" hidden>
-    <div id="ampel" class="ampel" data-art="aus" aria-live="polite"><strong id="stand">Start</strong><span id="hinweis"></span></div>
-    <ol class="schritte">
-      <li id="sSapos"><b>SAPOS</b><span id="wSapos">–</span></li>
-      <li id="sStation"><b>RTK-Station</b><span id="wStation">–</span></li>
-      <li id="sFix"><b>Genaue Position</b><span id="wSat">–</span></li>
-    </ol>
-    <button id="erlauben" type="button" hidden>Zugriff auf die Station erlauben</button>
-    <button id="neuAnmelden" type="button" hidden>Neu anmelden</button>
-    <button id="zuAbstecken" class="haupt gross" type="button">Abstecken<small>Planung auf der Karte antippen und hingehen</small></button>
-    <button id="zuKoord" class="gross" type="button">Koordinaten abrufen<small>Position ansehen, Festpunkte messen</small></button>
-    <p id="ohneFix" class="klein">Die Karte lässt sich schon ansehen. Genau wird es mit FIX.</p>
-  </section>
-
-  <!-- 3a. Koordinaten -->
-  <section id="b_koord" class="blatt" hidden>
-    <dl class="werte">
-      <div><dt>Rechtswert</dt><dd id="wE">–</dd></div>
-      <div><dt>Hochwert</dt><dd id="wN">–</dd></div>
-      <div><dt id="tH">Höhe</dt><dd id="wH">–</dd></div>
-    </dl>
-    <p class="klein">ETRS89 / UTM Zone 32, Stabspitze am Boden</p>
-    <button id="messen" class="haupt" type="button">Punkt messen</button>
-    <button id="amtKoord" type="button">Amtliche Festpunkte in der Nähe</button>
-    <div class="tk"><b id="fpTitel">Festpunkte</b><button id="fpRueck" type="button" data-ic="undo" aria-label="Rückgängig"></button><button id="fpTeilen" type="button" data-ic="teil" aria-label="Punktdatei teilen"></button><button id="fpLoeschen" type="button" data-ic="tonne" aria-label="Auswahl löschen" hidden></button><button id="fpWeg" type="button" data-ic="zu" aria-label="Auswahl aufheben" hidden></button></div>
-    <p id="fpLeer">Noch keine Punkte. Für die Stationierung mindestens drei messen, weit auseinander am Rand des Baufelds.</p>
-    <div id="fpTafel" class="tafel"><table>
-          <colgroup><col class="c0"><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col></colgroup>
-          <thead><tr><th id="fpAlle"></th><th>P<small>Nr.</small></th><th>R<small>Rechtswert</small></th><th>H<small>Hochwert</small></th><th>Z<small>Höhe NHN</small></th><th>B<small>Bezeichnung</small></th></tr></thead>
-          <tbody id="fpListe"></tbody>
-        </table></div>
-    <p id="dateiHinweis" class="fehler" role="alert"></p>
-  </section>
-
-  <!-- 3b. Abstecken: Karte, darunter genau ein Blatt und die Leiste -->
+  <!-- 2. Karte, darunter genau ein Blatt und die Leiste -->
   <section id="b_karte" class="blatt" hidden>
     <div id="raum">
       <canvas id="karte" role="img" aria-label="Karte der Planung. Linienende oder Linie antippen."></canvas>
@@ -81,23 +45,40 @@
     <div id="karteBlatt">
       <button id="griff" type="button" aria-label="Blatt auf- oder zuklappen"></button>
       <div id="ohnePlan">
-        <p><b>Noch keine Planung.</b> Projektdatei aus dem Baufeldplaner öffnen oder eine Punktdatei laden.</p>
-        <button id="ladenKarte" class="haupt" type="button">Datei öffnen</button>
-        <button id="amtOhne" type="button">Amtliche Festpunkte in der Nähe</button>
+        <p><b>Noch keine Planung.</b> Projektdatei aus dem Baufeldplaner oder Punktdatei laden.</p>
+        <button id="ladenKarte" type="button">Datei öffnen</button>
+      </div>
+      <div id="status" hidden>
+        <div class="tk"><b id="stand">Start</b><button id="statusZu" type="button" data-ic="zu" aria-label="Schließen"></button></div>
+        <p id="hinweis" aria-live="polite"></p>
+        <button id="erlauben" class="haupt" type="button" hidden>Zugriff auf die Station erlauben</button>
+        <button id="neuAnmelden" class="haupt" type="button" hidden>Neu anmelden</button>
+        <ul id="pruefliste">
+          <li id="sStation"><b>Station am Handy</b><span id="wStation"></span></li>
+          <li id="sNetz"><b>Internet</b><span id="wNetz"></span></li>
+          <li id="sSapos"><b>SAPOS-Anmeldung</b><span id="wSapos"></span></li>
+          <li id="sKorr"><b>Korrekturen</b><span id="wKorr"></span></li>
+          <li id="sSat"><b>Satelliten</b><span id="wSat"></span></li>
+        </ul>
+        <button id="bericht" type="button" data-ic="teil">Messbericht teilen</button>
+        <p class="klein">Enthält Zeiten, Satelliten und den ungefähren Ort, keine Zugangsdaten.</p>
       </div>
       <div id="ziel" class="ziel" hidden>
         <span class="pf"><span id="zielIcon"></span></span><strong id="abstand" aria-live="polite">–</strong>
         <span class="n"><b id="zielName"></b><span id="richtung"></span><span id="hoehe"></span></span>
         <button id="zielZu" type="button" data-ic="zu"></button>
       </div>
+      <progress id="balken" max="100" value="0" aria-label="Fortschritt der Messung" hidden></progress>
       <form id="regForm" hidden>
-        <label for="pNr"><b>P</b> Nummer</label><label for="pBez"><b>B</b> Bezeichnung</label>
-        <input id="pNr" inputmode="numeric" autocomplete="off" maxlength="9" enterkeyhint="done"><input id="pBez" autocomplete="off" autocapitalize="sentences" spellcheck="false" maxlength="60" enterkeyhint="done">
-        <button id="registrieren" class="haupt" type="submit" data-ic="reg"><span id="regText"></span></button>
+        <div class="live"><div><span>Rechtswert</span><b id="wE">–</b></div><div><span>Hochwert</span><b id="wN">–</b></div><div><span id="tH">Höhe NHN</span><b id="wH">–</b></div><button id="regZu" type="button" data-ic="zu" aria-label="Schließen"></button></div>
+        <div class="pb"><label for="pNr"><b>P</b> Nummer</label><label for="pBez"><b>B</b> Bezeichnung</label>
+        <input id="pNr" inputmode="numeric" autocomplete="off" maxlength="9" enterkeyhint="done"><input id="pBez" autocomplete="off" autocapitalize="sentences" spellcheck="false" maxlength="60" enterkeyhint="done"></div>
+        <button id="fest" type="button" role="switch" aria-checked="false"><span><b>Festpunkt</b><span id="festText"></span></span><i></i></button>
+        <button id="registrieren" class="haupt" type="submit"><span id="regIcon"></span><span id="regText"></span></button>
       </form>
       <div id="punkte" hidden>
         <div class="tk"><b>Punkte</b><button id="regRueck" type="button" data-ic="undo" aria-label="Rückgängig"></button><button id="regTeilen" type="button" data-ic="teil" aria-label="Alle Punkte teilen"></button><button id="punkteZu" type="button" data-ic="zu" aria-label="Schließen"></button></div>
-        <p id="regLeer">Noch keine Punkte registriert.</p>
+        <p id="regLeer">Noch keine Punkte gemessen.</p>
         <div id="regTafel" class="tafel"><table>
           <colgroup><col class="c0"><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col></colgroup>
           <thead><tr><th id="regAlle"></th><th>P<small>Nr.</small></th><th>R<small>Rechtswert</small></th><th>H<small>Hochwert</small></th><th>Z<small>Höhe NHN</small></th><th>B<small>Bezeichnung</small></th></tr></thead>
@@ -113,32 +94,11 @@
       <p id="karteHinweis" class="fehler" role="alert"></p>
     </div>
     <nav id="leiste">
-      <div id="tabs"><button id="tabKarte" type="button" data-ic="karte">Karte</button><button id="tabReg" type="button" data-ic="reg">Registrieren</button><button id="tabPunkte" type="button" data-ic="liste">Punkte<i id="zahl" hidden></i></button></div>
+      <div id="tabs"><button id="tabPunkte" type="button" data-ic="liste">Punkte<i id="zahl" hidden></i></button><button id="tabReg" class="haupt" type="button" data-ic="reg">Messen</button></div>
       <div id="wahlLeiste" hidden><b id="wahlZahl"></b><button id="wahlZeigen" type="button" data-ic="karte">Zeigen</button><button id="wahlTeilen" type="button" data-ic="teil">Teilen</button><button id="wahlLoeschen" type="button" data-ic="tonne">Löschen</button><button id="wahlWeg" type="button" data-ic="zu">Aufheben</button></div>
     </nav>
   </section>
 
-  <!-- Messung -->
-  <section id="b_messung" class="blatt" hidden>
-    <div id="lauf" class="karte" hidden>
-      <h2 id="laufTitel"></h2>
-      <progress id="balken" max="100" value="0" aria-labelledby="laufTitel"></progress>
-      <p id="laufText" aria-live="polite"></p>
-      <button id="abbruch" type="button">Abbrechen</button>
-    </div>
-    <div id="ergebnis" class="karte" hidden>
-      <h2 id="ergTitel"></h2>
-      <p id="ergText"></p>
-      <form id="ergForm">
-        <label>Punktnummer<input id="nr" autocomplete="off" maxlength="20" required></label>
-        <label>Bezeichnung<input id="bem" autocomplete="off" maxlength="40" placeholder="z. B. Nagel Gehweg"></label>
-        <p id="nrFehler" class="fehler" role="alert"></p>
-        <button class="haupt" type="submit">Punkt speichern</button>
-      </form>
-      <button id="nochmal" type="button">Neu messen</button>
-      <button id="verwerfen" type="button">Verwerfen</button>
-    </div>
-  </section>
   <p id="prototyp" class="klein">Prototyp. Vor dem Einsatz an amtlichen Festpunkten prüfen und durch die Vermessung freigeben lassen.</p>
 </main>
 
@@ -168,6 +128,7 @@
 <dialog id="anzeige">
   <h2>Anzeige</h2>
   <div id="ebenenListe"></div>
+  <p id="geoText" class="klein"></p>
   <h2>Punktfang</h2>
   <div id="fangListe"></div>
   <p class="klein">Alles andere an einer Linie wählt die ganze Linie als Flucht.</p>
@@ -184,6 +145,7 @@
 <script src="karte.js"></script>
 <script src="zeichen.js"></script>
 <script src="amtlich.js"></script>
+<script src="geo.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

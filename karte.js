@@ -25,13 +25,14 @@
     g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, B, H);
     return { g: g, q: q, B: B, H: H };
   }
-  Bild.prototype.male = function (f, v, an, namen) {
+  Bild.prototype.male = function (f, v, an, namen, hell) { // hell: weißer Saum, damit die Linien auf dem Luftbild zu sehen sind
     var g = f.g, b = this, c = Math.cos(v.w || 0), s = Math.sin(v.w || 0), q = f.q * v.s;
     g.save(); g.setTransform(q * c, -q * s, -q * s, -q * c, f.q * v.cx + q * (-c * v.x + s * v.y), f.q * v.cy + q * (s * v.x + c * v.y));
     g.lineJoin = "round";
     REIHE.forEach(function (e) {
       if (!b.pfad[e] || an[e] === false) return;
       if (e === "be") { g.fillStyle = "rgba(29,111,165,.12)"; g.fill(b.voll); }
+      if (hell) { g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = (e === "plan" ? 3 : 5) / v.s; g.stroke(b.pfad[e]); }
       g.strokeStyle = FARBE[e]; g.lineWidth = (e === "plan" ? 1 : 2) / v.s; g.stroke(b.pfad[e]);
     });
     g.restore();
@@ -62,8 +63,10 @@
     if (blick !== null) { g.rotate(blick); g.moveTo(0, -13); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); } else g.arc(0, 0, 8, 0, 7);
     g.fill(); g.stroke(); g.restore();
   }
-  function zeichenMarkiert(g, p, gewaehlt) {
-    g.save(); g.translate(p[0], p[1]); if (gewaehlt) { g.strokeStyle = ROT; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.stroke(); } g.fillStyle = GRUEN; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 10, 0, 7); g.fill(); g.stroke();
+  function zeichenMarkiert(g, p, gewaehlt, fest) { // Festpunkt: grünes Dreieck, sonst grüner Haken
+    g.save(); g.translate(p[0], p[1]); if (gewaehlt) { g.strokeStyle = ROT; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.stroke(); } g.fillStyle = GRUEN; g.strokeStyle = "#fff"; g.lineWidth = 2; g.lineJoin = "round"; g.beginPath();
+    if (fest) { g.moveTo(0, -13); g.lineTo(12, 8); g.lineTo(-12, 8); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, 2.5, 0, 7); g.fill(); g.restore(); return; }
+    g.arc(0, 0, 10, 0, 7); g.fill(); g.stroke();
     g.lineWidth = 2.5; g.beginPath(); g.moveTo(-4, 0); g.lineTo(-1, 4); g.lineTo(5, -4); g.stroke(); g.restore();
   }
   /* Gewählte Linie kräftig, ihre Verlängerung gestrichelt über das ganze Bild */
@@ -80,6 +83,11 @@
     g.save(); g.translate(p[0], p[1]); g.strokeStyle = LILA; g.fillStyle = "#fff"; g.lineWidth = 2.5; g.lineJoin = "round"; g.beginPath();
     if (art === "lage") { g.moveTo(0, -11); g.lineTo(10, 7); g.lineTo(-10, 7); g.closePath(); } else g.arc(0, 0, 7, 0, 7);
     g.fill(); g.stroke(); g.beginPath(); if (art === "lage") { g.fillStyle = LILA; g.arc(0, 1, 2, 0, 7); g.fill(); } else { g.moveTo(-7, 0); g.lineTo(7, 0); g.stroke(); } g.restore();
+  }
+
+  function zeichenNord(g, x, y, w) { // Nordzeiger, wenn die Karte gedreht ist
+    g.save(); g.translate(x, y); g.fillStyle = "#fff"; g.shadowColor = "rgba(18,52,81,.3)"; g.shadowBlur = 6; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.fill(); g.shadowBlur = 0; g.rotate(-w);
+    [[ROT, -14], ["#9fb0bf", 14]].forEach(function (z) { g.fillStyle = z[0]; g.beginPath(); g.moveTo(0, z[1]); g.lineTo(5, 0); g.lineTo(-5, 0); g.fill(); }); g.restore();
   }
 
   /* Schieben mit einem, Zoomen mit zwei Fingern, Antippen meldet Stelle in m */
@@ -102,5 +110,5 @@
   }
   function zoom(v, k, p) { p = p || [v.cx, v.cy]; var a = welt_(v, p[0], p[1]), s = Math.max(0.2, Math.min(400, v.s * k)); v.s = s; var b = welt_(v, p[0], p[1]); v.x += a[0] - b[0]; v.y += a[1] - b[1]; }
 
-  welt.Karte = { Bild: Bild, bild: bild, flaeche: flaeche, bedienen: bedienen, zoom: zoom, fang: zeichenFang, ich: zeichenIch, markiert: zeichenMarkiert, soll: zeichenSoll, flucht: zeichenFlucht, amtlich: zeichenAmtlich, FARBE: FARBE };
+  welt.Karte = { nord: zeichenNord, Bild: Bild, bild: bild, flaeche: flaeche, bedienen: bedienen, zoom: zoom, fang: zeichenFang, ich: zeichenIch, markiert: zeichenMarkiert, soll: zeichenSoll, flucht: zeichenFlucht, amtlich: zeichenAmtlich, FARBE: FARBE };
 })(this);
