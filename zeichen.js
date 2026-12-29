@@ -7,6 +7,7 @@
     ebenen: '<path d="m12 3 9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/>',
     stand: '<circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/>',
     links: '<path d="m15 5-7 7 7 7"/>',
+    auf: '<path d="M3 19V5h6l2 3h10v11z"/>',
     zu: '<path d="M5 5l14 14M19 5 5 19"/>',
     undo: '<path d="M4 9h11a5 5 0 0 1 0 10h-4M8 5 4 9l4 4"/>',
     teil: '<path d="M12 15V3M7 8l5-5 5 5M5 12v9h14v-9"/>',

@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   var R = window.Rechnen, H = window.Handy, P = window.Plan, K = window.Karte, Z = window.Zeichen, A = window.Amtlich, G = window.Geobasis, U = window.Geoid;
+  var X = window.RtkRahmen; // nur im Baufeldplaner: Rahmen mit Reitern, siehe Vermessung/rahmen.js
   var TREFFER = 0.03; // Abstand in m, ab dem der Punkt beim Aufsuchen als erreicht gilt
   function $(id) { return document.getElementById(id); }
   function setze(id, t) { if ($(id).textContent !== t) $(id).textContent = t; }
@@ -36,7 +37,7 @@
      Ladebild zeigen, bis SAPOS und Station verbunden sind, dann zurück in den Browser. Die App misst im Hintergrund weiter. */
   var ruf = 0; // seit wann, 0 = nicht gerufen
   function rufZeigen(an) { var war = !$("ruf").hidden; $("ruf").hidden = !an; if (an && !war) $("rufBild").innerHTML = window.RtkLaden.bild(); if (!an) $("rufBild").textContent = ""; }
-  function rufBeginnen() { if (!H.zugang()) { ruf = -1; anmelden(); return; } ruf = Date.now(); rufZeigen(true); rufTakt(); }
+  function rufBeginnen() { if (!H.zugang() || H.zugangGewuenscht()) { ruf = -1; anmelden(); return; } ruf = Date.now(); rufZeigen(true); rufTakt(); }
   function rufEnde() { ruf = 0; if (blatt !== "karte") beginnen(); setTimeout(function () { if (!ruf) rufZeigen(false); }, 600); }
   function rufTakt() {
     if (ruf <= 0) return;
@@ -75,6 +76,7 @@
   }
   var STATION = { gut: ["gut", "verbunden"], warten: ["warten", "wartet auf Daten"], fehlt: ["warten", "nicht angesteckt"], erlauben: ["schlecht", "Zugriff fehlt"], fehler: ["schlecht", "gestört"] };
   function lage(s) {
+    if (s.getrennt) return ["schlecht", "App nicht verbunden", "Die RTK-App läuft nicht mehr oder wurde noch nicht verbunden."];
     var p = sapos(s);
     if (p[0] === "schlecht") return ["schlecht", "SAPOS prüfen", p[1] + "."];
     if (s.station === "fehlt") return ["warten", "Station anstecken", "D-RTK 2 einschalten und mit dem OTG-Adapter am Handy anstecken."];
@@ -123,7 +125,7 @@
   function zeigen(s) {
     var o = ort(s), n = s.stand === "fix" ? 3 : 1;
     if (blatt !== "karte") return;
-    $("chip").dataset.art = lage(s)[0]; setze("chipText", { fix: "FIX", float: "kein FIX", einzel: "kein FIX" }[s.stand] || "keine Position");
+    $("chip").dataset.art = lage(s)[0]; setze("chipText", { fix: X && s.probeLage > 0 && R.kontrolle(s, daten.einst) === "gut" ? "FIX · " + Math.max(1, Math.ceil(s.probeLage * 100)) + " cm" : "FIX", float: "kein FIX", einzel: "kein FIX" }[s.stand] || "keine Position");
     if (tab === "status") statusZeigen(s);
     $("lage").className = !o ? "ohne" : s.stand === "fix" ? "" : "ungenau"; // eigener Standort, immer sichtbar
     setze("wE", o ? zahlText(o.e, n) : "–"); setze("wN", o ? zahlText(o.n, n) : "–"); setze("tH", o && o.z === null ? "Höhe ellipsoid." : "Höhe NHN"); setze("wH", o ? zahlText(o.z === null ? o.h : o.z, n) : "–");
@@ -132,17 +134,18 @@
   function statusZeigen(s) {
     var l = lage(s), p = sapos(s), t = STATION[s.station] || ["warten", "–"], k = korrekturen(s), da = (s.gps || 0) + (s.glonass || 0) + (s.galileo || 0) + (s.beidou || 0);
     function zeile(id, art, w, text) { $(id).className = art; setze(w, text); }
-    setze("stand", l[1]); setze("hinweis", l[2]);
+    setze("stand", l[1]); setze("hinweis", l[2]); $("pruefliste").hidden = !!s.getrennt;
     zeile("sStation", t[0], "wStation", t[1]);
     zeile("sNetz", s.netz === "kein Internet" ? "schlecht" : "gut", "wNetz", s.netz || "–");
     zeile("sSapos", s.netz === "kein Internet" ? "warten" : p[0], "wSapos", s.netz === "kein Internet" ? "wartet" : p[1]);
     zeile("sKorr", k[0], "wKorr", k[1]);
     zeile("sSat", s.stand && s.stand !== "keine" ? s.satelliten >= 10 ? "gut" : "schlecht" : "warten", "wSat", s.stand && s.stand !== "keine" ? s.satelliten + " genutzt" + (da ? ", " + da + " empfangen" : "") : "warten");
-    $("erlauben").hidden = s.station !== "erlauben"; $("neuAnmelden").hidden = !(p[0] === "schlecht" && s.netz !== "kein Internet");
+    $("erlauben").hidden = !s.getrennt && s.station !== "erlauben"; setze("erlauben", s.getrennt ? "Neu verbinden" : "Zugriff auf die Station erlauben"); $("neuAnmelden").hidden = !!s.getrennt || !(p[0] === "schlecht" && s.netz !== "kein Internet");
   }
 
   /* ---------- Anmelden ---------- */
   function anmelden() {
+    if (X) return X.zugang(); // das Passwort gehört nur in die App
     var z = JSON.parse(H.zugang() || "null");
     if (z) { $("zUser").value = z.benutzer; $("zHost").value = z.rechner; $("zPort").value = z.port; $("zDienst").value = z.dienst; }
     $("zPass").value = ""; setze("zugFehler", ""); zeige("anmelden");
@@ -159,7 +162,7 @@
      o: { liste: Schlüssel in daten, id: Vorsilbe der Elemente, zahl: P nur als Zahl, melden, neu: nach jeder Änderung, offen: Tabelle sichtbar, zusatz: kleine Zeile unter B } */
   var SPALTEN = [["nr", "Punktnummer"], ["e", "Rechtswert"], ["n", "Hochwert"], ["z", "Höhe NHN"], ["bemerkung", "Bezeichnung"]];
   function wert(p, k) { if (k === "z") { var h = hoehe(p); return h === null ? "–" : h.toFixed(3).replace(".", ","); } return typeof p[k] === "number" ? p[k].toFixed(3).replace(".", ",") : p[k] || ""; }
-  function hoehe(p) { var g = geoidhoehe(p); return g === null ? null : p.h - g; }
+  function hoehe(p) { var g = geoidhoehe(p); return g === null || typeof p.h !== "number" ? null : p.h - g; }
   function haken(an, name, f) { var b = document.createElement("button"); b.type = "button"; b.className = "haken"; b.setAttribute("role", "checkbox"); b.setAttribute("aria-checked", an); b.setAttribute("aria-label", name); if (an) Z.setze(b, "haken"); b.onclick = f; return b; }
   function vonHandGeaendert(p) { return !!p.hand && Object.keys(p.hand).length > 0; }
   function Tafel(o) {
@@ -183,7 +186,7 @@
           b.type = "button"; b.className = "zelle" + (p.hand && p.hand[s[0]] ? " hand" : ""); x.textContent = wert(p, s[0]); b.setAttribute("aria-label", s[1] + " " + x.textContent + " bearbeiten"); b.append(x);
           if (z) { var k = document.createElement("small"); k.textContent = z; if (p.fest) Z.setze(k, "fp", true); b.append(k); }
           b.onclick = function () {
-            if (s[0] === "z" && hoehe(p) === null) return o.melden("Außerhalb von NRW für Höhen NHN zuerst die Geoidhöhe in den Einstellungen eintragen.");
+            if (s[0] === "z" && geoidhoehe(p) === null) return o.melden("Außerhalb von NRW für Höhen NHN zuerst die Geoidhöhe in den Einstellungen eintragen.");
             o.melden(""); bearb = { p: p, k: s[0] }; t.zeigen(); var f = $("feld"); f.focus(); f.select(); f.scrollIntoView({ block: "nearest" });
           };
           c.append(b); tr.append(c);
@@ -232,6 +235,7 @@
   }
 
   function teilen(l, melde) {
+    if (X) return X.teilen(l);
     var fest = l.filter(function (p) { return p.fest; }).length, art = !fest ? "Absteckpunkte" : fest === l.length ? "Festpunkte" : "Punkte";
     if (l.some(function (p) { return hoehe(p) === null; })) return melde("Mindestens ein Punkt liegt außerhalb von NRW. Dafür die Geoidhöhe in den Einstellungen eintragen, sonst wäre Z um mehr als 40 m falsch.");
     melde(H.weitergeben(dateiname(art), R.prhzb(l, geoidhoehe)));
@@ -320,7 +324,7 @@
     blattZeigen(letzter, ort(letzter));
     if (!gezeigt && $("karte").clientWidth) {
       if (plan || l.length) { gezeigt = true; passe(plan ? [[bild.box[0], bild.box[1]], [bild.box[2], bild.box[3]]] : l.map(function (p) { return lokal(p.e, p.n); })); }
-      else if ((i = ichLokal())) { gezeigt = true; passe([i], 4); } // noch nichts da: eigener Standort auf dem Luftbild
+      else if ((i = ichLokal())) { gezeigt = true; passe([i], 9); } // noch nichts da: eigener Standort auf dem Luftbild
     }
     male();
   }
@@ -447,17 +451,18 @@
     else if (fertig && fertig.durch) { art = "gelb"; icon = "uhr"; gross = "Nicht gespeichert"; name = "Die zwei Messungen passen nicht zusammen"; text = fertig.durch; }
     else if (fertig) { art = "gruen"; icon = "haken"; gross = "Weitergehen"; name = (fertig.fest ? "Festpunkt " : "Punkt ") + fertig.nr + " gespeichert"; text = [fertig.fest ? "Beide Messungen: Lage " + komma(fertig.lage * 100, 1) + " cm, Höhe " + komma(fertig.hoehe * 100, 1) + " cm Unterschied" : "", fertig.neben ? neben(fertig) : ""].filter(Boolean).join(". "); h = koordText(fertig, 3) + (hoehe(fertig) === null ? "" : "\nHöhe NHN " + zahlText(hoehe(fertig), 3) + " m") + (fertig.fest ? "" : "\nKontrolle: " + kontrollText(fertig.lage, fertig.hoehe)); }
     else if (ziel) {
-      var w = o ? R.weg(o, soll(o), b) : null; name = ziel.name; h = koordText(soll(o), ziel.grob ? 0 : ziel.etwa ? 1 : 3) + (ziel.etwa ? "\nAus der Karte, nur auf etwa " + ziel.etwa + " genau" : "") + (ziel.kataster ? "\nKeine amtliche Grenzanzeige" : "");
+      var w = o ? R.weg(o, soll(o), b) : null; name = ziel.name; h = (X ? "" : koordText(soll(o), ziel.grob ? 0 : ziel.etwa ? 1 : 3)) + (ziel.etwa ? "\nAus der Karte, nur auf etwa " + ziel.etwa + " genau" : "") + (ziel.kataster ? "\nKeine amtliche Grenzanzeige" : "");
       if (!w) { art = "gelb"; icon = "uhr"; gross = "–"; text = "Keine Position"; }
       else {
         var da = fix && !schlecht && w.abstand <= TREFFER && !ziel.grob;
         art = da ? "gruen" : fix && !schlecht ? "" : "gelb"; gross = strecke(w.abstand); if (da) icon = "haken"; else dreh = b === null ? Math.atan2(w.ost, w.nord) - v.w : Math.atan2(w.rechts, w.vor); // ohne Kompass wie auf der Karte
         text = !fix ? "Kein FIX, noch ungenau" : schlecht ? "Kontrolle weicht ab, bitte warten" : b !== null ? teil(w.vor, "vor", "zurück") + ", " + teil(w.rechts, "rechts", "links") : teil(w.nord, "N", "S") + ", " + teil(w.ost, "O", "W");
+        if (X && da && tab === "karte" && X.auf !== ziel) { X.auf = ziel; setTimeout(function () { if (ziel && tab === "karte" && !reg) reiter("reg"); }, 0); } // am Punkt: Messen gleich anbieten, einmal je Ziel
         if (ziel.grob && w.abstand <= 3) text = "Hier suchen, Lage nur auf Meter bekannt";
       }
     }
     $("ziel").hidden = !gross || tab === "punkte" || tab === "amtlich" || tab === "status"; $("status").hidden = tab !== "status"; $("amtlich").hidden = tab !== "amtlich"; if (tab === "amtlich") amtWeiten(); $("ziel").className = "ziel " + art + (reg || fertig ? " misst" : "");
-    if (gross) { Z.setze($("zielIcon"), icon); $("zielIcon").style.transform = "rotate(" + dreh + "rad)"; setze("abstand", gross); setze("zielName", name); setze("richtung", text); setze("koord", h); $("zielZu").hidden = tab === "reg" && !reg; $("zielZu").setAttribute("aria-label", reg ? "Abbrechen" : "Ziel aufheben"); }
+    if (gross) { Z.setze($("zielIcon"), icon); $("zielIcon").style.transform = "rotate(" + dreh + "rad)"; setze("abstand", gross); setze("zielName", name); setze("richtung", text); setze("koord", h.trim()); $("zielZu").hidden = !X && tab === "reg" && !reg; $("zielZu").setAttribute("aria-label", reg ? "Abbrechen" : "Ziel aufheben"); }
     $("regForm").hidden = tab !== "reg" || !!reg; $("punkte").hidden = tab !== "punkte";
     $("balken").hidden = !(reg && reg.fest); if (reg && reg.fest) $("balken").value = Math.round((reg.messung.ergebnisse.length + reg.messung.anteil()) * 50);
     if (tab === "reg") {
@@ -469,8 +474,11 @@
     $("tabPunkte").setAttribute("aria-pressed", tab === "punkte");
     $("zahl").hidden = !daten.reg.length; setze("zahl", String(daten.reg.length));
     $("tabs").hidden = wahl.size > 0; $("wahlLeiste").hidden = !wahl.size; setze("wahlZahl", wahl.size + " gewählt");
+    if (X) X.nach({ tab: tab, misst: !!reg, fertig: !!fertig, ziel: !!ziel, zahl: daten.reg.length, wahl: wahl.size, nr: nummer(), stand: s });
   }
-  $("zielZu").onclick = function () { if (reg) regAbbruch(); else if (fertig && ziel) { fertig = null; zeigen(letzter); } else zielWeg(); };
+  $("zielZu").onclick = function () { if (reg) regAbbruch(); else if (fertig && ziel) { fertig = null; zeigen(letzter); } else { zielWeg(); if (X && tab === "reg") reiter("karte"); } };
+  /* Für den Rahmen im Baufeldplaner */
+  if (X) window.rtkSteuer = { reiter: reiter, melden: melden, punkte: function () { daten.reg = JSON.parse(H.laden()).reg; wahl.clear(); if (tab === "punkte") regTafel.zeigen(); zeigen(letzter); } };
   /* Nur zum Prüfen: Bildstelle zu Koordinaten */
   window.rtkBild = function (e, n) { return K.bild(v, lokal(e, n)); };
   /* Nur für die Webseite: Das Beispiel geht von selbst auf das gewählte Ziel zu */
@@ -618,13 +626,14 @@
   /* ---------- Takt ---------- */
   function takt() {
     try { letzter = JSON.parse(H.stand()); } catch (x) { letzter = {}; }
+    if (X && letzter.einst) Object.assign(daten.einst, letzter.einst); // Antenne und Grenzwerte gelten so, wie sie in der App stehen
     merken(letzter);
     if (vonSelbst && tab === "status" && letzter.stand === "fix") reiter("karte");
     if (reg) registrieren(letzter);
     zeigen(letzter); rufTakt();
   }
   document.querySelectorAll("[data-ic]").forEach(function (e) { Z.setze(e, e.dataset.ic, true); });
-  try { var alterPlan = H.planLaden(); if (alterPlan) planSetzen(P.ausDatei(alterPlan)); } catch (x) { melden("Die gespeicherte Planung ist nicht lesbar."); }
+  try { var alterPlan = H.planLaden(); if (alterPlan) planSetzen(P.ausDatei(alterPlan)); } catch (x) { melden(X ? /nichts zum Abstecken/.test(x.message) ? "" : x.message : "Die gespeicherte Planung ist nicht lesbar."); }
   H.grenzen(daten.einst.grenzeLage, daten.einst.grenzeHoehe);
   takt();
   if (H.gerufen()) { if (H.zugang()) beginnen(); rufBeginnen(); } else if (H.zugang()) beginnen(); else anmelden();
